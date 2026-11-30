@@ -1,0 +1,169 @@
+<div class="space-y-3.5">
+
+  <div class="pk-card pk-anim p-5">
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div class="grid grid-cols-3 gap-x-8 gap-y-3">
+        <div>
+          <div class="text-[11.5px] font-bold" style="color:var(--muted)">Belum Dibeli</div>
+          <div id="bljBelum" class="text-xl font-extrabold pk-num mt-1">0 item</div>
+        </div>
+        <div>
+          <div class="text-[11.5px] font-bold" style="color:var(--muted)">Estimasi Total</div>
+          <div id="bljEstimasi" class="text-xl font-extrabold pk-num mt-1">Rp 0</div>
+        </div>
+        <div>
+          <div class="text-[11.5px] font-bold" style="color:var(--muted)">Sudah Dibeli</div>
+          <div id="bljSelesai" class="text-xl font-extrabold pk-num mt-1" style="color:var(--success)">0 item</div>
+        </div>
+      </div>
+      <div class="flex gap-2">
+        <button id="bljJurnal" class="pk-btn pk-btn-outline"><span class="mk">library_books</span> Jurnal</button>
+        <button id="bljTambah" class="pk-btn pk-btn-primary"><span class="mk">add</span> Tambah Item</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="pk-card pk-anim pk-delay-1 p-4 flex flex-wrap gap-2.5 items-center">
+    <div class="flex-1 min-w-[180px]">
+      <input id="bljCepat" class="pk-input" placeholder="Ketik item lalu Enter — mis. Beras 10 kg">
+    </div>
+    <div class="w-[150px]">
+      <div class="pk-prefix"><span>Rp</span><input type="number" id="bljCepatHarga" class="pk-input pk-num" placeholder="0"></div>
+    </div>
+    <button id="bljCepatBtn" class="pk-btn pk-btn-primary"><span class="mk">bolt</span> Tambah</button>
+  </div>
+
+  <div class="grid lg:grid-cols-2 gap-3.5">
+    <div class="pk-card pk-anim pk-delay-2 overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-3.5" style="border-bottom:1px solid var(--border)">
+        <div class="font-extrabold text-[15px]">Daftar Belanja</div>
+        <span id="bljJumlahBelum" class="pk-badge pk-badge-warn">0</span>
+      </div>
+      <div id="bljBelumDaftar" class="p-2"></div>
+    </div>
+
+    <div class="pk-card pk-anim pk-delay-3 overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-3.5" style="border-bottom:1px solid var(--border)">
+        <div class="font-extrabold text-[15px]">Sudah Dibeli</div>
+        <span id="bljJumlahSelesai" class="pk-badge pk-badge-ok">0</span>
+      </div>
+      <div id="bljSelesaiDaftar" class="p-2"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+PK.views.belanja = {
+  data: [],
+
+  init: async function (root) {
+    root.querySelector('#bljTambah').onclick = function () { PK.views.belanja.form(null); };
+    root.querySelector('#bljJurnal').onclick = function () { PK.buka('jurnal'); };
+    root.querySelector('#bljCepatBtn').onclick = function () { PK.views.belanja.tambahCepat(); };
+    root.querySelector('#bljCepat').onkeydown = function (e) { if (e.key === 'Enter') PK.views.belanja.tambahCepat(); };
+    await PK.views.belanja.muat();
+  },
+
+  muat: async function () {
+    const hasil = await PK.api('apiList', PK.token, 'Belanja', { urut: 'Tanggal' });
+    PK.views.belanja.data = hasil.data;
+    PK.views.belanja.render();
+  },
+
+  tambahCepat: async function () {
+    const root = document.getElementById('pkView');
+    const nama = root.querySelector('#bljCepat').value.trim();
+    if (!nama) { PK.toast('Tulis nama item dulu.', 'warning'); return; }
+    try {
+      await PK.api('apiSimpan', PK.token, 'Belanja', {
+        Item: nama, Jumlah: 1, Satuan: 'pcs',
+        Estimasi_Harga: Number(root.querySelector('#bljCepatHarga').value) || 0,
+        Aktual_Harga: 0, Kategori: 'Umum', Status: 'belum',
+        Ditambahkan_Oleh: PK.user.Peran, Tanggal: PK.hariIni()
+      });
+      root.querySelector('#bljCepat').value = '';
+      root.querySelector('#bljCepatHarga').value = '';
+      PK.toast('Item ditambahkan.');
+      PK.views.belanja.muat();
+    } catch (err) { PK.toast(err.message, 'error'); }
+  },
+
+  render: function () {
+    const root = document.getElementById('pkView');
+    const semua = PK.views.belanja.data;
+    const belum = semua.filter(function (b) { return String(b.Status) !== 'selesai'; });
+    const selesai = semua.filter(function (b) { return String(b.Status) === 'selesai'; });
+    const estimasi = belum.reduce(function (a, b) { return a + (Number(b.Estimasi_Harga) || 0) * (Number(b.Jumlah) || 1); }, 0);
+
+    root.querySelector('#bljBelum').textContent = belum.length + ' item';
+    root.querySelector('#bljEstimasi').textContent = PK.rpPenuh(estimasi);
+    root.querySelector('#bljSelesai').textContent = selesai.length + ' item';
+    root.querySelector('#bljJumlahBelum').textContent = belum.length;
+    root.querySelector('#bljJumlahSelesai').textContent = selesai.length;
+
+    const kartu = function (b) {
+      const isiSelesai = String(b.Status) === 'selesai';
+      const total = (Number(b.Jumlah) || 1) * (Number(isiSelesai && b.Aktual_Harga ? b.Aktual_Harga : b.Estimasi_Harga) || 0);
+      return '<div class="flex items-center gap-3 px-3 py-2.5 hover:bg-[var(--surface-2)] rounded-xl transition-colors">' +
+        '<button class="w-6 h-6 rounded-lg shrink-0 flex items-center justify-center" data-centang="' + b.ID_Belanja + '" ' +
+          'style="border:2px solid ' + (isiSelesai ? 'var(--success)' : 'var(--border)') + ';background:' + (isiSelesai ? 'var(--success)' : 'transparent') + '">' +
+          (isiSelesai ? '<span class="mk" style="font-size:15px;color:#fff">check</span>' : '') + '</button>' +
+        '<div class="flex-1 min-w-0">' +
+          '<div class="text-[13px] font-bold truncate" style="' + (isiSelesai ? 'text-decoration:line-through;opacity:.6' : '') + '">' + b.Item + '</div>' +
+          '<div class="text-[11px]" style="color:var(--muted)">' + (b.Jumlah || 1) + ' ' + (b.Satuan || 'pcs') + ' · ' + (b.Kategori || 'Umum') + ' · oleh ' + PK.labelPemilik(b.Ditambahkan_Oleh) + '</div>' +
+        '</div>' +
+        '<div class="text-[12.5px] font-extrabold pk-num shrink-0">' + (total > 0 ? PK.rpPenuh(total) : '-') + '</div>' +
+        '<button class="pk-icon-btn !w-8 !h-8" data-ubah="' + b.ID_Belanja + '"><span class="mk" style="font-size:16px">edit</span></button>' +
+      '</div>';
+    };
+
+    root.querySelector('#bljBelumDaftar').innerHTML = belum.length ? '<div class="pk-divide">' + belum.map(kartu).join('') + '</div>'
+      : '<div class="text-center py-8 text-[12.5px]" style="color:var(--muted)">Daftar belanja kosong.</div>';
+    root.querySelector('#bljSelesaiDaftar').innerHTML = selesai.length ? '<div class="pk-divide">' + selesai.slice(0, 20).map(kartu).join('') + '</div>'
+      : '<div class="text-center py-8 text-[12.5px]" style="color:var(--muted)">Belum ada item yang dibeli.</div>';
+
+    root.querySelectorAll('[data-centang]').forEach(function (b) {
+      b.onclick = async function () {
+        const item = PK.views.belanja.data.filter(function (x) { return x.ID_Belanja === b.dataset.centang; })[0];
+        const baru = String(item.Status) === 'selesai' ? 'belum' : 'selesai';
+        try {
+          await PK.api('apiSimpan', PK.token, 'Belanja', { ID_Belanja: item.ID_Belanja, Status: baru });
+          if (baru === 'selesai') PK.toast('Item ditandai sudah dibeli.');
+          PK.views.belanja.muat();
+        } catch (err) { PK.toast(err.message, 'error'); }
+      };
+    });
+    root.querySelectorAll('[data-ubah]').forEach(function (b) {
+      b.onclick = function () {
+        const item = PK.views.belanja.data.filter(function (x) { return x.ID_Belanja === b.dataset.ubah; })[0];
+        PK.views.belanja.form(item);
+      };
+    });
+  },
+
+  form: function (item) {
+    PK.form({
+      judul: item ? 'Ubah Item Belanja' : 'Tambah Item Belanja', ikon: 'shopping_cart', sheet: 'Belanja', idField: 'ID_Belanja',
+      nilai: item || { Jumlah: 1, Satuan: 'pcs', Status: 'belum', Kategori: 'Dapur', Ditambahkan_Oleh: PK.user.Peran, Tanggal: PK.hariIni() },
+      hapus: !!item,
+      fields: [
+        { kunci: 'Item', label: 'Nama Item', wajib: true, kolom: 2, placeholder: 'mis. Beras 10 kg' },
+        { kunci: 'Jumlah', label: 'Jumlah', tipe: 'angka', wajib: true, min: 1 },
+        { kunci: 'Satuan', label: 'Satuan', placeholder: 'pcs / kg / karung' },
+        { kunci: 'Estimasi_Harga', label: 'Harga Estimasi', tipe: 'uang' },
+        { kunci: 'Aktual_Harga', label: 'Harga Aktual', tipe: 'uang' },
+        { kunci: 'Kategori', label: 'Kategori', tipe: 'pilih', opsi: [
+          { nilai: 'Dapur', label: 'Dapur' }, { nilai: 'Anak', label: 'Anak' },
+          { nilai: 'Kebersihan', label: 'Kebersihan' }, { nilai: 'Kesehatan', label: 'Kesehatan' },
+          { nilai: 'Elektronik', label: 'Elektronik' }, { nilai: 'Umum', label: 'Umum' } ] },
+        { kunci: 'Status', label: 'Status', tipe: 'pilih', opsi: [{ nilai: 'belum', label: 'Belum Dibeli' }, { nilai: 'selesai', label: 'Sudah Dibeli' }] },
+        { kunci: 'Ditambahkan_Oleh', label: 'Ditambahkan Oleh', tipe: 'pilih', opsi: [
+          { nilai: 'keluarga', label: 'Keluarga' },
+          { nilai: 'suami', label: PK.labelPemilik('suami') }, { nilai: 'istri', label: PK.labelPemilik('istri') } ] },
+        { kunci: 'Tanggal', label: 'Tanggal', tipe: 'tanggal' }
+      ],
+      setelahSimpan: function () { PK.refresh(); }
+    });
+  }
+};
+</script>

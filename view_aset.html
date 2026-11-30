@@ -1,0 +1,184 @@
+<div class="space-y-3.5">
+
+  <div class="pk-card pk-anim p-5 flex flex-wrap items-center justify-between gap-4">
+    <div class="grid grid-cols-2 sm:grid-cols-3 gap-x-8 gap-y-3">
+      <div>
+        <div class="text-[11.5px] font-bold" style="color:var(--muted)">Total Nilai Aset</div>
+        <div id="astTotal" class="text-xl font-extrabold pk-num mt-1">Rp 0</div>
+      </div>
+      <div>
+        <div class="text-[11.5px] font-bold" style="color:var(--muted)">Total Target</div>
+        <div id="astTarget" class="text-xl font-extrabold pk-num mt-1">Rp 0</div>
+      </div>
+      <div>
+        <div class="text-[11.5px] font-bold" style="color:var(--muted)">Capaian</div>
+        <div id="astPersen" class="text-xl font-extrabold pk-num mt-1" style="color:var(--primary)">0%</div>
+      </div>
+    </div>
+    <button id="astTambah" class="pk-btn pk-btn-primary"><span class="mk">add</span> Tambah Aset</button>
+  </div>
+
+  <div id="astDaftar" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3.5"></div>
+</div>
+
+<script>
+PK.views.aset = {
+  data: [],
+  JENIS: {
+    tabungan: { label: 'Tabungan / Goal', ikon: 'savings', warna: '#0d9488' },
+    emas: { label: 'Emas', ikon: 'toll', warna: '#f59e0b' },
+    saham: { label: 'Saham', ikon: 'trending_up', warna: '#2563eb' },
+    reksadana: { label: 'Reksadana', ikon: 'donut_small', warna: '#7c3aed' },
+    kripto: { label: 'Kripto', ikon: 'currency_bitcoin', warna: '#db2777' },
+    deposito: { label: 'Deposito', ikon: 'account_balance', warna: '#0891b2' },
+    properti: { label: 'Properti', ikon: 'home', warna: '#16a34a' },
+    lain: { label: 'Lainnya', ikon: 'category', warna: '#64748b' }
+  },
+
+  init: async function (root) {
+    root.querySelector('#astTambah').onclick = function () { PK.views.aset.form(null); };
+    await PK.views.aset.muat();
+  },
+
+  muat: async function () {
+    const hasil = await PK.api('apiList', PK.token, 'Aset', { urut: 'Nama' });
+    PK.views.aset.data = hasil.data;
+    PK.views.aset.render();
+  },
+
+  render: function () {
+    const root = document.getElementById('pkView');
+    const semua = PK.views.aset.data;
+    const total = semua.reduce(function (a, x) { return a + (Number(x.Nilai_Saat_Ini) || 0); }, 0);
+    const target = semua.reduce(function (a, x) { return a + (Number(x.Nilai_Target) || 0); }, 0);
+    root.querySelector('#astTotal').textContent = PK.rpPenuh(total);
+    root.querySelector('#astTarget').textContent = PK.rpPenuh(target);
+    root.querySelector('#astPersen').textContent = (target > 0 ? Math.round(total / target * 100) : 0) + '%';
+
+    const wadah = root.querySelector('#astDaftar');
+    if (!semua.length) {
+      wadah.innerHTML = '<div class="pk-card p-10 text-center sm:col-span-2 lg:col-span-3"><span class="mk" style="font-size:42px;color:var(--muted)">savings</span>' +
+        '<div class="text-[13.5px] font-bold mt-2">Belum ada aset tercatat</div>' +
+        '<div class="text-[12px] mt-1" style="color:var(--muted)">Catat tabungan target, emas, saham, reksadana, atau kripto milik keluarga.</div></div>';
+      return;
+    }
+
+    wadah.innerHTML = semua.map(function (a, i) {
+      const j = PK.views.aset.JENIS[a.Jenis] || PK.views.aset.JENIS.lain;
+      const nilai = Number(a.Nilai_Saat_Ini) || 0;
+      const tg = Number(a.Nilai_Target) || 0;
+      const unit = Number(a.Jumlah_Unit) || 0;
+      const harga = Number(a.Harga_Satuan) || 0;
+      const persen = tg > 0 ? Math.min(100, Math.round(nilai / tg * 100)) : 0;
+      const investasi = ['emas', 'saham', 'reksadana', 'kripto', 'deposito', 'properti'].indexOf(a.Jenis) >= 0;
+      return '<div class="pk-card pk-anim pk-hover-lift p-5" style="animation-delay:' + (i * 0.04) + 's">' +
+        '<div class="flex items-start gap-3">' +
+          '<span class="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0" style="background:' + j.warna + '1a;color:' + j.warna + '">' +
+            '<span class="mk" style="font-size:22px">' + j.ikon + '</span></span>' +
+          '<div class="flex-1 min-w-0">' +
+            '<div class="text-[14.5px] font-extrabold truncate">' + a.Nama + '</div>' +
+            '<div class="text-[11.5px] mt-0.5" style="color:var(--muted)">' + j.label + ' · ' + PK.labelPemilik(a.Pemilik) + '</div>' +
+          '</div>' +
+        '</div>' +
+
+        '<div class="text-[22px] font-extrabold pk-num mt-4">' + PK.rpPenuh(nilai) + '</div>' +
+        (investasi && unit > 0 ? '<div class="text-[11.5px] mt-0.5" style="color:var(--muted)">' + PK.angka(unit) + ' unit × ' + PK.rpPenuh(harga) + '</div>' : '') +
+
+        '<div class="flex items-center justify-between mt-4 mb-1.5">' +
+          '<span class="text-[11px] font-bold" style="color:var(--muted)">' + (tg > 0 ? 'Target ' + PK.rp(tg) : 'Tanpa target') + '</span>' +
+          '<span class="text-[11px] font-extrabold" style="color:' + j.warna + '">' + persen + '%</span>' +
+        '</div>' +
+        '<div class="pk-bar"><i style="width:' + persen + '%;background:' + j.warna + '"></i></div>' +
+        (a.Tanggal_Target ? '<div class="text-[11px] mt-2" style="color:var(--muted)">Target tercapai ' + PK.tgl(a.Tanggal_Target) + ' (' + PK.hariRelatif(a.Tanggal_Target) + ')</div>' : '') +
+
+        '<div class="flex gap-2 mt-4">' +
+          '<button class="pk-btn pk-btn-outline pk-btn-sm" data-nilai="' + a.ID_Aset + '"><span class="mk" style="font-size:16px">update</span> Perbarui Nilai</button>' +
+          '<button class="pk-btn pk-btn-ghost pk-btn-sm ml-auto" data-ubah="' + a.ID_Aset + '"><span class="mk" style="font-size:16px">edit</span></button>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+
+    wadah.querySelectorAll('[data-nilai]').forEach(function (b) {
+      b.onclick = function () {
+        const a = PK.views.aset.data.filter(function (x) { return x.ID_Aset === b.dataset.nilai; })[0];
+        PK.views.aset.modalNilai(a);
+      };
+    });
+    wadah.querySelectorAll('[data-ubah]').forEach(function (b) {
+      b.onclick = function () {
+        const a = PK.views.aset.data.filter(function (x) { return x.ID_Aset === b.dataset.ubah; })[0];
+        PK.views.aset.form(a);
+      };
+    });
+  },
+
+  modalNilai: function (a) {
+    const investasi = ['emas', 'saham', 'reksadana', 'kripto'].indexOf(a.Jenis) >= 0;
+    PK.modal({
+      judul: 'Perbarui Nilai Aset', ikon: 'update',
+      isi: '<div class="pk-soft p-4 mb-4">' +
+          '<div class="text-[12px]" style="color:var(--muted)">' + a.Nama + '</div>' +
+          '<div class="text-[15px] font-extrabold pk-num mt-1">Nilai kini ' + PK.rpPenuh(a.Nilai_Saat_Ini) + '</div></div>' +
+        '<div class="space-y-3.5">' +
+          (investasi ? '<div class="grid grid-cols-2 gap-3.5">' +
+            '<div><label class="pk-label">Jumlah Unit</label><input type="number" id="nilaiUnit" class="pk-input pk-num" value="' + (a.Jumlah_Unit || 0) + '"></div>' +
+            '<div><label class="pk-label">Harga Satuan</label><div class="pk-prefix"><span>Rp</span><input type="number" id="nilaiHarga" class="pk-input pk-num" value="' + (a.Harga_Satuan || 0) + '"></div></div>' +
+          '</div>' : '') +
+          '<div><label class="pk-label">Nilai Saat Ini</label><div class="pk-prefix"><span>Rp</span>' +
+            '<input type="number" id="nilaiSekarang" class="pk-input pk-num" value="' + (a.Nilai_Saat_Ini || 0) + '"></div></div>' +
+        '</div>',
+      footer: '<button class="pk-btn pk-btn-outline" data-tutup>Batal</button>' +
+        '<button class="pk-btn pk-btn-primary" data-simpan><span class="mk">save</span> Simpan</button>',
+      setelah: function (w) {
+        const unitEl = w.querySelector('#nilaiUnit');
+        const hargaEl = w.querySelector('#nilaiHarga');
+        const nilaiEl = w.querySelector('#nilaiSekarang');
+        if (unitEl && hargaEl) {
+          const hitung = function () {
+            const u = Number(unitEl.value) || 0, h = Number(hargaEl.value) || 0;
+            if (u > 0 && h > 0) nilaiEl.value = Math.round(u * h);
+          };
+          unitEl.oninput = hitung; hargaEl.oninput = hitung;
+        }
+        w.querySelector('[data-simpan]').onclick = async function () {
+          const btn = this; btn.disabled = true;
+          try {
+            const data = { ID_Aset: a.ID_Aset, Nilai_Saat_Ini: Number(nilaiEl.value) || 0 };
+            if (unitEl) { data.Jumlah_Unit = Number(unitEl.value) || 0; data.Harga_Satuan = Number(hargaEl.value) || 0; }
+            await PK.api('apiSimpan', PK.token, 'Aset', data);
+            PK.tutupModal();
+            PK.toast('Nilai aset diperbarui.');
+            await PK.muatData();
+            PK.views.aset.muat();
+          } catch (err) { PK.toast(err.message, 'error'); btn.disabled = false; }
+        };
+      }
+    });
+  },
+
+  form: function (a) {
+    PK.form({
+      judul: a ? 'Ubah Aset' : 'Tambah Aset / Tabungan', ikon: 'savings', sheet: 'Aset', idField: 'ID_Aset',
+      nilai: a || { Jenis: 'tabungan', Pemilik: 'keluarga', Status: 'berjalan' },
+      hapus: !!a,
+      fields: [
+        { kunci: 'Nama', label: 'Nama Aset', wajib: true, kolom: 2, placeholder: 'mis. Dana Darurat / Emas Antam' },
+        { kunci: 'Jenis', label: 'Jenis', tipe: 'pilih', opsi: Object.keys(PK.views.aset.JENIS).map(function (k) {
+          return { nilai: k, label: PK.views.aset.JENIS[k].label }; }) },
+        { kunci: 'Pemilik', label: 'Kepemilikan', tipe: 'pilih', opsi: [
+          { nilai: 'keluarga', label: 'Keluarga' },
+          { nilai: 'suami', label: PK.labelPemilik('suami') }, { nilai: 'istri', label: PK.labelPemilik('istri') } ] },
+        { kunci: 'Nilai_Saat_Ini', label: 'Nilai Saat Ini', tipe: 'uang', wajib: true },
+        { kunci: 'Nilai_Target', label: 'Nilai Target', tipe: 'uang' },
+        { kunci: 'Jumlah_Unit', label: 'Jumlah Unit (opsional)', tipe: 'angka', min: 0 },
+        { kunci: 'Harga_Satuan', label: 'Harga Satuan (opsional)', tipe: 'uang' },
+        { kunci: 'Tanggal_Target', label: 'Target Tercapai', tipe: 'tanggal' },
+        { kunci: 'Status', label: 'Status', tipe: 'pilih', opsi: [
+          { nilai: 'berjalan', label: 'Berjalan' }, { nilai: 'tercapai', label: 'Tercapai' }, { nilai: 'dijual', label: 'Sudah Dijual' } ] },
+        { kunci: 'Catatan', label: 'Catatan', kolom: 2 }
+      ],
+      setelahSimpan: function () { PK.refresh(); }
+    });
+  }
+};
+</script>
