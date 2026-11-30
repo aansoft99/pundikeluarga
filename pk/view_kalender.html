@@ -1,0 +1,155 @@
+<div class="space-y-3.5">
+
+  <div class="pk-card pk-anim p-4 flex items-center justify-between gap-3">
+    <button id="kalPrev" class="pk-icon-btn"><span class="mk">chevron_left</span></button>
+    <div class="text-center">
+      <div id="kalBulan" class="text-[16px] font-extrabold">-</div>
+      <div id="kalJumlah" class="text-[11.5px]" style="color:var(--muted)">-</div>
+    </div>
+    <div class="flex gap-2">
+      <button id="kalHariIni" class="pk-btn pk-btn-outline pk-btn-sm">Hari Ini</button>
+      <button id="kalNext" class="pk-icon-btn"><span class="mk">chevron_right</span></button>
+      <button id="kalTambah" class="pk-btn pk-btn-primary pk-btn-sm"><span class="mk" style="font-size:16px">add</span> Agenda</button>
+    </div>
+  </div>
+
+  <div class="pk-card pk-anim pk-delay-1 p-3 sm:p-4 overflow-hidden">
+    <div id="kalGrid"></div>
+  </div>
+
+  <div class="pk-card pk-anim pk-delay-2 overflow-hidden">
+    <div class="px-5 py-3.5" style="border-bottom:1px solid var(--border)">
+      <div class="font-extrabold text-[15px]">Agenda Mendatang</div>
+    </div>
+    <div id="kalDaftar" class="p-2"></div>
+  </div>
+</div>
+
+<script>
+PK.views.kalender = {
+  data: [],
+  bulan: new Date(),
+
+  init: async function (root) {
+    root.querySelector('#kalPrev').onclick = function () { PK.views.kalender.geser(-1); };
+    root.querySelector('#kalNext').onclick = function () { PK.views.kalender.geser(1); };
+    root.querySelector('#kalHariIni').onclick = function () { PK.views.kalender.bulan = new Date(); PK.views.kalender.render(); };
+    root.querySelector('#kalTambah').onclick = function () { PK.views.kalender.form(null); };
+    await PK.views.kalender.muat();
+  },
+
+  geser: function (n) {
+    PK.views.kalender.bulan = new Date(PK.views.kalender.bulan.getFullYear(), PK.views.kalender.bulan.getMonth() + n, 1);
+    PK.views.kalender.render();
+  },
+
+  muat: async function () {
+    const hasil = await PK.api('apiList', PK.token, 'Kalender', { urut: 'Tanggal_Mulai' });
+    PK.views.kalender.data = hasil.data;
+    PK.views.kalender.render();
+  },
+
+  warnaKategori: function (k) {
+    const peta = { pasangan: '#db2777', anak: '#f59e0b', kerja: '#2563eb', kesehatan: '#14b8a6', keluarga: '#0d9488', liburan: '#7c3aed' };
+    return peta[k] || '#0d9488';
+  },
+
+  render: function () {
+    const root = document.getElementById('pkView');
+    const b = PK.views.kalender.bulan;
+    root.querySelector('#kalBulan').textContent = PK.tgl(b.getFullYear() + '-' + String(b.getMonth() + 1).padStart(2, '0') + '-01', { bulan: true });
+
+    const key = function (d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+    const data = PK.views.kalender.data.filter(function (e) { return String(e.Tanggal_Mulai).slice(0, 7) === key(b).slice(0, 7); });
+    root.querySelector('#kalJumlah').textContent = data.length + ' agenda bulan ini';
+
+    const hariPertama = new Date(b.getFullYear(), b.getMonth(), 1);
+    const jumlahHari = new Date(b.getFullYear(), b.getMonth() + 1, 0).getDate();
+    const offset = (hariPertama.getDay() + 6) % 7; // Senin sebagai awal
+    const hariIni = key(new Date());
+
+    let sel = '';
+    for (let i = 0; i < offset; i++) sel += '<div class="min-h-[76px] sm:min-h-[92px] rounded-xl" style="background:var(--surface-2);opacity:.35"></div>';
+    for (let t = 1; t <= jumlahHari; t++) {
+      const tgl = key(new Date(b.getFullYear(), b.getMonth(), t));
+      const isi = PK.views.kalender.data.filter(function (e) { return String(e.Tanggal_Mulai) === tgl; });
+      const sekarang = tgl === hariIni;
+      sel += '<div class="min-h-[76px] sm:min-h-[92px] rounded-xl p-1.5 sm:p-2 cursor-pointer transition-colors" ' +
+        'style="background:' + (sekarang ? 'var(--primary-soft)' : 'var(--surface-2)') + ';border:1px solid ' + (sekarang ? 'var(--primary)' : 'transparent') + '" data-tanggal="' + tgl + '">' +
+        '<div class="text-[11.5px] font-extrabold mb-1" style="color:' + (sekarang ? 'var(--primary)' : 'var(--muted)') + '">' + t + '</div>' +
+        '<div class="space-y-1">' + isi.slice(0, 2).map(function (e) {
+          return '<div class="text-[10px] font-bold px-1.5 py-0.5 rounded-md truncate" style="background:' + PK.views.kalender.warnaKategori(e.Kategori) + '22;color:' + PK.views.kalender.warnaKategori(e.Kategori) + '">' + e.Judul + '</div>';
+        }).join('') +
+        (isi.length > 2 ? '<div class="text-[9.5px] font-bold pl-1.5" style="color:var(--muted)">+' + (isi.length - 2) + ' lagi</div>' : '') +
+        '</div></div>';
+    }
+
+    root.querySelector('#kalGrid').innerHTML =
+      '<div class="grid grid-cols-7 gap-1 sm:gap-1.5 mb-1.5">' +
+        ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map(function (h) {
+          return '<div class="text-center text-[10.5px] font-extrabold py-1" style="color:var(--muted)">' + h + '</div>';
+        }).join('') + '</div>' +
+      '<div class="grid grid-cols-7 gap-1 sm:gap-1.5">' + sel + '</div>';
+
+    root.querySelectorAll('[data-tanggal]').forEach(function (el) {
+      el.onclick = function () { PK.views.kalender.form(null, el.dataset.tanggal); };
+    });
+
+    const mendatang = PK.views.kalender.data.slice()
+      .filter(function (e) { return selisihHari(e.Tanggal_Mulai) >= 0; })
+      .sort(function (a, b2) { return String(a.Tanggal_Mulai).localeCompare(String(b2.Tanggal_Mulai)); })
+      .slice(0, 10);
+
+    function selisihHari(s) {
+      const d = new Date(String(s) + 'T00:00:00');
+      const h = new Date(); h.setHours(0, 0, 0, 0);
+      return Math.round((d - h) / 86400000);
+    }
+
+    root.querySelector('#kalDaftar').innerHTML = mendatang.length ?
+      '<div class="pk-divide">' + mendatang.map(function (e) {
+        const w = PK.views.kalender.warnaKategori(e.Kategori);
+        return '<div class="flex items-center gap-3 px-3 py-3 cursor-pointer hover:bg-[var(--surface-2)]" data-event="' + e.ID_Event + '">' +
+          '<span class="w-1.5 h-10 rounded-full shrink-0" style="background:' + w + '"></span>' +
+          '<div class="flex-1 min-w-0">' +
+            '<div class="text-[13px] font-extrabold truncate">' + e.Judul + '</div>' +
+            '<div class="text-[11px] truncate" style="color:var(--muted)">' + PK.tgl(e.Tanggal_Mulai) + ' · ' + (e.Waktu_Mulai || '-') + (e.Waktu_Selesai ? '–' + e.Waktu_Selesai : '') + (e.Lokasi ? ' · ' + e.Lokasi : '') + '</div>' +
+          '</div>' +
+          '<span class="pk-badge pk-badge-mute">' + PK.hariRelatif(e.Tanggal_Mulai) + '</span>' +
+        '</div>';
+      }).join('') + '</div>'
+      : '<div class="text-center py-8 text-[12.5px]" style="color:var(--muted)">Belum ada agenda mendatang. Ketuk tanggal untuk menambah.</div>';
+
+    root.querySelectorAll('[data-event]').forEach(function (el) {
+      el.onclick = function () {
+        const e = PK.views.kalender.data.filter(function (x) { return x.ID_Event === el.dataset.event; })[0];
+        PK.views.kalender.form(e);
+      };
+    });
+  },
+
+  form: function (e, tanggal) {
+    PK.form({
+      judul: e ? 'Ubah Agenda' : 'Tambah Agenda', ikon: 'event', sheet: 'Kalender', idField: 'ID_Event',
+      nilai: e || { Tanggal_Mulai: tanggal || PK.hariIni(), Kategori: 'keluarga', Pengingat_Hari: 1, Anggota: 'Keluarga' },
+      hapus: !!e,
+      fields: [
+        { kunci: 'Judul', label: 'Nama Agenda', wajib: true, kolom: 2, placeholder: 'mis. Les Matematika Anak' },
+        { kunci: 'Kategori', label: 'Kategori', tipe: 'pilih', opsi: [
+          { nilai: 'keluarga', label: 'Keluarga' }, { nilai: 'pasangan', label: 'Berdua' },
+          { nilai: 'anak', label: 'Anak' }, { nilai: 'kerja', label: 'Pekerjaan' },
+          { nilai: 'kesehatan', label: 'Kesehatan' }, { nilai: 'liburan', label: 'Liburan' } ] },
+        { kunci: 'Anggota', label: 'Untuk Siapa', placeholder: 'mis. Suami & Istri' },
+        { kunci: 'Tanggal_Mulai', label: 'Tanggal', tipe: 'tanggal', wajib: true },
+        { kunci: 'Tanggal_Selesai', label: 'Tanggal Selesai (opsional)', tipe: 'tanggal' },
+        { kunci: 'Waktu_Mulai', label: 'Jam Mulai', tipe: 'waktu' },
+        { kunci: 'Waktu_Selesai', label: 'Jam Selesai', tipe: 'waktu' },
+        { kunci: 'Lokasi', label: 'Lokasi', kolom: 2, placeholder: 'mis. Rumah / Bimbel Cerdas' },
+        { kunci: 'Pengingat_Hari', label: 'Ingatkan (hari sebelum)', tipe: 'angka', nilaiBawaan: 1, min: 0 },
+        { kunci: 'Catatan', label: 'Catatan', kolom: 2, tipe: 'area' }
+      ],
+      setelahSimpan: function () { PK.refresh(); }
+    });
+  }
+};
+</script>

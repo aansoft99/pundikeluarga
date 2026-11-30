@@ -1,0 +1,223 @@
+<div class="space-y-3.5">
+
+  <div class="pk-card pk-anim p-4 flex flex-wrap items-end gap-3">
+    <div class="flex-1 min-w-[140px]">
+      <label class="pk-label">Dari Tanggal</label>
+      <input type="date" id="lapDari" class="pk-input">
+    </div>
+    <div class="flex-1 min-w-[140px]">
+      <label class="pk-label">Sampai Tanggal</label>
+      <input type="date" id="lapSampai" class="pk-input">
+    </div>
+    <button id="lapTerapkan" class="pk-btn pk-btn-primary"><span class="mk">filter_alt</span> Terapkan</button>
+    <button id="lapExcel" class="pk-btn pk-btn-outline"><span class="mk">download</span> Ekspor Excel</button>
+  </div>
+
+  <div class="pk-chip-scroll pk-anim pk-delay-1">
+    <button class="pk-pill" data-cepat="bulan">Bulan ini</button>
+    <button class="pk-pill" data-cepat="lalu">Bulan lalu</button>
+    <button class="pk-pill" data-cepat="tiga">3 bulan terakhir</button>
+    <button class="pk-pill" data-cepat="tahun">Tahun ini</button>
+    <button class="pk-pill" data-cepat="semua">Semua data</button>
+  </div>
+
+  <div id="lapRingkas" class="grid grid-cols-2 lg:grid-cols-4 gap-3.5"></div>
+
+  <div class="grid lg:grid-cols-2 gap-3.5">
+    <div class="pk-card pk-anim pk-delay-2 p-5">
+      <div class="font-extrabold text-[15px] mb-4">Arus Kas per Bulan</div>
+      <div id="lapArusKas"></div>
+    </div>
+    <div class="pk-card pk-anim pk-delay-3 p-5">
+      <div class="font-extrabold text-[15px] mb-4">Neraca Kekayaan Bersih</div>
+      <div id="lapNeraca"></div>
+    </div>
+  </div>
+
+  <div class="grid lg:grid-cols-2 gap-3.5">
+    <div class="pk-card pk-anim pk-delay-2 p-5">
+      <div class="font-extrabold text-[15px] mb-4">Pengeluaran per Kategori</div>
+      <div id="lapKeluar"></div>
+    </div>
+    <div class="pk-card pk-anim pk-delay-3 p-5">
+      <div class="font-extrabold text-[15px] mb-4">Pemasukan per Kategori</div>
+      <div id="lapMasuk"></div>
+    </div>
+  </div>
+
+  <div class="pk-card pk-anim pk-delay-3 overflow-hidden">
+    <div class="flex items-center justify-between px-5 py-3.5" style="border-bottom:1px solid var(--border)">
+      <div class="font-extrabold text-[15px]">Rincian Transaksi</div>
+      <span id="lapJumlah" class="text-[11.5px] font-bold" style="color:var(--muted)">-</span>
+    </div>
+    <div id="lapTransaksi" class="p-2 max-h-[520px] overflow-y-auto pk-scroll"></div>
+  </div>
+</div>
+
+<script>
+PK.views.laporan = {
+  init: async function (root, params) {
+    const dari = (root.querySelector('#lapDari').value = params && params.dari ? params.dari : PK.awalBulan());
+    const sampai = (root.querySelector('#lapSampai').value = params && params.sampai ? params.sampai : PK.hariIni());
+
+    root.querySelector('#lapTerapkan').onclick = function () { PK.views.laporan.muat(); };
+    root.querySelectorAll('[data-cepat]').forEach(function (b) {
+      b.onclick = function () {
+        const mode = b.dataset.cepat;
+        const d = new Date();
+        let awal = new Date(d.getFullYear(), d.getMonth(), 1);
+        let akhir = new Date();
+        if (mode === 'lalu') { awal = new Date(d.getFullYear(), d.getMonth() - 1, 1); akhir = new Date(d.getFullYear(), d.getMonth(), 0); }
+        if (mode === 'tiga') { awal = new Date(d.getFullYear(), d.getMonth() - 2, 1); }
+        if (mode === 'tahun') { awal = new Date(d.getFullYear(), 0, 1); }
+        if (mode === 'semua') { awal = new Date(d.getFullYear() - 5, 0, 1); }
+        root.querySelector('#lapDari').value = PK.views.laporan.fmt(awal);
+        root.querySelector('#lapSampai').value = PK.views.laporan.fmt(akhir);
+        root.querySelectorAll('[data-cepat]').forEach(function (x) { x.classList.toggle('aktif', x === b); });
+        PK.views.laporan.muat();
+      };
+    });
+
+    root.querySelector('#lapExcel').onclick = function () { PK.views.laporan.ekspor(this); };
+    await PK.views.laporan.muat();
+  },
+
+  fmt: function (d) {
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  },
+
+  muat: async function () {
+    const root = document.getElementById('pkView');
+    const dari = root.querySelector('#lapDari').value;
+    const sampai = root.querySelector('#lapSampai').value;
+    let l;
+    try {
+      l = await PK.api('apiLaporan', PK.token, { dari: dari, sampai: sampai });
+    } catch (err) {
+      PK.toast(err.message, 'error');
+      return;
+    }
+    PK.views.laporan.data = l;
+
+    root.querySelector('#lapRingkas').innerHTML =
+      PK.views.laporan.kartu('Pemasukan', l.totalPemasukan, 'south_west', 'var(--success)') +
+      PK.views.laporan.kartu('Pengeluaran', l.totalPengeluaran, 'north_east', 'var(--danger)') +
+      PK.views.laporan.kartu('Selisih Bersih', l.selisih, 'account_balance', l.selisih >= 0 ? 'var(--success)' : 'var(--danger)') +
+      PK.views.laporan.kartu('Kekayaan Bersih', l.neraca.kekayaanBersih, 'savings', 'var(--info)');
+
+    root.querySelector('#lapJumlah').textContent = l.jumlahTransaksi + ' transaksi · ' + PK.tgl(dari) + ' – ' + PK.tgl(sampai);
+
+    // Arus kas
+    const arus = l.arusKas || [];
+    if (!arus.length) {
+      root.querySelector('#lapArusKas').innerHTML = '<div class="text-[12.5px] text-center py-8" style="color:var(--muted)">Belum ada data pada periode ini.</div>';
+    } else {
+      const maks = Math.max(1, arus.reduce(function (m, b) { return Math.max(m, b.Pemasukan, b.Pengeluaran); }, 0));
+      root.querySelector('#lapArusKas').innerHTML =
+        '<div class="space-y-4">' + arus.map(function (b) {
+          const namaBulan = PK.tgl(b.Periode + '-01', { bulan: true });
+          return '<div>' +
+            '<div class="flex items-center justify-between mb-1.5">' +
+              '<span class="text-[12px] font-bold">' + namaBulan + '</span>' +
+              '<span class="text-[11.5px] font-extrabold pk-num" style="color:' + (b.Selisih >= 0 ? 'var(--success)' : 'var(--danger)') + '">' + (b.Selisih >= 0 ? '+' : '−') + PK.rpPenuh(Math.abs(b.Selisih)) + '</span>' +
+            '</div>' +
+            '<div class="space-y-1">' +
+              '<div class="flex items-center gap-2"><span class="text-[10px] w-8 shrink-0" style="color:var(--muted)">Masuk</span>' +
+                '<div class="pk-bar flex-1" style="height:7px"><i style="width:' + (b.Pemasukan / maks * 100) + '%;background:var(--success)"></i></div>' +
+                '<span class="text-[10.5px] pk-num w-[86px] text-right" style="color:var(--muted)">' + PK.rp(b.Pemasukan) + '</span></div>' +
+              '<div class="flex items-center gap-2"><span class="text-[10px] w-8 shrink-0" style="color:var(--muted)">Keluar</span>' +
+                '<div class="pk-bar flex-1" style="height:7px"><i style="width:' + (b.Pengeluaran / maks * 100) + '%;background:var(--danger)"></i></div>' +
+                '<span class="text-[10.5px] pk-num w-[86px] text-right" style="color:var(--muted)">' + PK.rp(b.Pengeluaran) + '</span></div>' +
+            '</div>' +
+          '</div>';
+        }).join('') + '</div>';
+    }
+
+    // Neraca
+    const n = l.neraca;
+    const barisNeraca = [
+      { label: 'Aset Likuid (dompet)', nilai: n.asetLikuid, ikon: 'account_balance_wallet' },
+      { label: 'Aset Investasi', nilai: n.asetInvestasi, ikon: 'trending_up' },
+      { label: 'Total Aset', nilai: n.totalAset, tebal: true, ikon: 'savings' },
+      { label: 'Total Utang', nilai: -n.totalUtang, ikon: 'credit_card' },
+      { label: 'Total Piutang', nilai: n.totalPiutang, ikon: 'volunteer_activism' },
+      { label: 'Kekayaan Bersih', nilai: n.kekayaanBersih, tebal: true, ikon: 'verified' }
+    ];
+    root.querySelector('#lapNeraca').innerHTML =
+      '<div class="pk-divide">' + barisNeraca.map(function (r) {
+        return '<div class="flex items-center gap-3 py-2.5">' +
+          '<span class="mk" style="font-size:17px;color:' + (r.nilai < 0 ? 'var(--danger)' : 'var(--muted)') + '">' + r.ikon + '</span>' +
+          '<span class="flex-1 text-[12.5px] ' + (r.tebal ? 'font-extrabold' : 'font-semibold') + '">' + r.label + '</span>' +
+          '<span class="text-[13px] pk-num ' + (r.tebal ? 'font-extrabold' : 'font-bold') + '" style="color:' + (r.nilai < 0 ? 'var(--danger)' : 'var(--text)') + '">' + PK.rpPenuh(r.nilai) + '</span>' +
+        '</div>';
+      }).join('') + '</div>' +
+      '<div class="pk-soft p-3.5 mt-4 text-[11.5px] leading-relaxed" style="color:var(--muted)">' +
+        'Kekayaan bersih = total aset (likuid + investasi + piutang) dikurangi seluruh utang berjalan.</div>';
+
+    root.querySelector('#lapKeluar').innerHTML = PK.views.laporan.daftarKategori(l.pengeluaranPerKategori, l.totalPengeluaran, 'var(--danger)');
+    root.querySelector('#lapMasuk').innerHTML = PK.views.laporan.daftarKategori(l.pemasukanPerKategori, l.totalPemasukan, 'var(--success)');
+
+    // Transaksi
+    const trx = l.transaksi || [];
+    root.querySelector('#lapTransaksi').innerHTML = trx.length ?
+      '<div class="pk-divide">' + trx.slice(0, 200).map(function (t) {
+        const masuk = t.Tipe === 'pemasukan';
+        return '<div class="flex items-center gap-3 px-3 py-2.5">' +
+          '<div class="w-16 shrink-0 text-[11px] font-bold" style="color:var(--muted)">' + PK.tgl(t.Tanggal).replace(/ \d{4}$/, '') + '</div>' +
+          '<div class="flex-1 min-w-0"><div class="text-[12.5px] font-bold truncate">' + t.Kategori + '</div>' +
+          '<div class="text-[10.5px] truncate" style="color:var(--muted)">' + t.Dompet + ' · ' + PK.labelPemilik(t.Pemilik) + (t.Catatan ? ' · ' + t.Catatan : '') + '</div></div>' +
+          '<div class="text-[12.5px] font-extrabold pk-num" style="color:' + (masuk ? 'var(--success)' : 'var(--danger)') + '">' + (masuk ? '+' : '−') + PK.rpPenuh(t.Jumlah) + '</div>' +
+        '</div>';
+      }).join('') + '</div>'
+      : '<div class="text-center py-8 text-[12.5px]" style="color:var(--muted)">Tidak ada transaksi pada periode ini.</div>';
+  },
+
+  kartu: function (label, nilai, ikon, warna) {
+    return '<div class="pk-card pk-anim p-4">' +
+      '<div class="flex items-center gap-2 text-[11.5px] font-bold" style="color:var(--muted)">' +
+        '<span class="mk" style="font-size:16px;color:' + warna + '">' + ikon + '</span> ' + label + '</div>' +
+      '<div class="text-[16px] font-extrabold pk-num mt-2">' + PK.rpPenuh(nilai) + '</div>' +
+    '</div>';
+  },
+
+  daftarKategori: function (daftar, total, warna) {
+    if (!daftar || !daftar.length) return '<div class="text-[12.5px] text-center py-8" style="color:var(--muted)">Belum ada data.</div>';
+    return '<div class="space-y-3.5">' + daftar.map(function (k) {
+      const persen = total > 0 ? Math.round(k.Total / total * 100) : 0;
+      return '<div>' +
+        '<div class="flex items-center justify-between gap-2 mb-1.5">' +
+          '<span class="text-[12.5px] font-bold truncate">' + k.Nama + '<span class="text-[10.5px] font-semibold" style="color:var(--muted)"> · ' + k.Jumlah_Transaksi + 'x</span></span>' +
+          '<span class="text-[11.5px] pk-num shrink-0" style="color:var(--muted)">' + PK.rp(k.Total) + ' (' + persen + '%)</span>' +
+        '</div>' +
+        '<div class="pk-bar" style="height:7px"><i style="width:' + persen + '%;background:' + (k.Warna || warna) + '"></i></div>' +
+      '</div>';
+    }).join('') + '</div>';
+  },
+
+  ekspor: async function (btn) {
+    const root = document.getElementById('pkView');
+    btn.disabled = true;
+    const teksAsli = btn.innerHTML;
+    btn.innerHTML = '<span class="mk">progress_activity</span> Menyiapkan…';
+    try {
+      const hasil = await PK.api('apiExportExcel', PK.token, {
+        dari: root.querySelector('#lapDari').value, sampai: root.querySelector('#lapSampai').value
+      });
+      const bin = atob(hasil.base64);
+      const arr = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      const blob = new Blob([arr], { type: hasil.mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = hasil.namaFile;
+      document.body.appendChild(a); a.click();
+      setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 5000);
+      PK.toast('Berkas Excel diunduh: ' + hasil.namaFile);
+    } catch (err) {
+      PK.toast('Gagal mengekspor: ' + err.message, 'error');
+    }
+    btn.innerHTML = teksAsli;
+    btn.disabled = false;
+  }
+};
+</script>

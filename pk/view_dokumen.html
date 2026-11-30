@@ -1,0 +1,179 @@
+<div class="space-y-3.5">
+
+  <div class="pk-card pk-anim p-5">
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div class="grid grid-cols-3 gap-x-8 gap-y-3">
+        <div>
+          <div class="text-[11.5px] font-bold" style="color:var(--muted)">Total Dokumen</div>
+          <div id="dokTotal" class="text-xl font-extrabold pk-num mt-1">0</div>
+        </div>
+        <div>
+          <div class="text-[11.5px] font-bold" style="color:var(--muted)">Jenis Berkas</div>
+          <div id="dokJenis" class="text-xl font-extrabold pk-num mt-1">0</div>
+        </div>
+        <div>
+          <div class="text-[11.5px] font-bold" style="color:var(--muted)">Ditambahkan Terbaru</div>
+          <div id="dokTerbaru" class="text-[13px] font-bold mt-2 truncate" style="color:var(--muted)">-</div>
+        </div>
+      </div>
+      <button id="dokTambah" class="pk-btn pk-btn-primary"><span class="mk">add</span> Tambah Dokumen</button>
+    </div>
+  </div>
+
+  <div class="pk-card pk-anim pk-delay-1 p-4 flex flex-wrap gap-2.5 items-center">
+    <div class="flex-1 min-w-[200px] relative">
+      <span class="mk" style="position:absolute;left:13px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:19px">search</span>
+      <input id="dokCari" class="pk-input" style="padding-left:42px" placeholder="Cari nama dokumen atau catatan…">
+    </div>
+    <div id="dokFilter" class="pk-chip-scroll" style="flex:2; min-width:220px"></div>
+  </div>
+
+  <div id="dokGrid" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3.5"></div>
+</div>
+
+<script>
+PK.views.dokumen = {
+  data: [],
+  filter: 'semua',
+  cari: '',
+
+  JENIS: [
+    { nilai: 'Identitas', ikon: 'badge', warna: '#2563eb' },
+    { nilai: 'Kartu Keluarga', ikon: 'groups', warna: '#7c3aed' },
+    { nilai: 'Akta & Sertifikat', ikon: 'workspace_premium', warna: '#f59e0b' },
+    { nilai: 'Asuransi', ikon: 'health_and_safety', warna: '#16a34a' },
+    { nilai: 'Keuangan', ikon: 'account_balance', warna: '#0891b2' },
+    { nilai: 'Kendaraan', ikon: 'directions_car', warna: '#dc2626' },
+    { nilai: 'Pendidikan', ikon: 'school', warna: '#db2777' },
+    { nilai: 'Lainnya', ikon: 'folder', warna: '#64748b' }
+  ],
+
+  infoJenis: function (nama) {
+    return PK.views.dokumen.JENIS.filter(function (j) { return j.nilai === nama; })[0] || PK.views.dokumen.JENIS[PK.views.dokumen.JENIS.length - 1];
+  },
+
+  init: async function (root) {
+    root.querySelector('#dokTambah').onclick = function () { PK.views.dokumen.form(null); };
+    root.querySelector('#dokCari').oninput = function () {
+      PK.views.dokumen.cari = this.value.toLowerCase();
+      PK.views.dokumen.render();
+    };
+    await PK.views.dokumen.muat();
+  },
+
+  muat: async function () {
+    const hasil = await PK.api('apiList', PK.token, 'Dokumen', { urut: 'Tanggal' });
+    PK.views.dokumen.data = hasil.data;
+    PK.views.dokumen.renderChip();
+    PK.views.dokumen.render();
+  },
+
+  renderChip: function () {
+    const root = document.getElementById('pkView');
+    const dipakai = PK.views.dokumen.JENIS.filter(function (j) {
+      return PK.views.dokumen.data.some(function (d) { return d.Jenis === j.nilai; });
+    });
+    const daftar = [{ nilai: 'semua', label: 'Semua' }].concat(dipakai.map(function (j) {
+      return { nilai: j.nilai, label: j.nilai };
+    }));
+    root.querySelector('#dokFilter').innerHTML = daftar.map(function (j) {
+      return '<button class="pk-pill' + (PK.views.dokumen.filter === j.nilai ? ' aktif' : '') + '" data-dokfilter="' + j.nilai + '">' + j.label + '</button>';
+    }).join('');
+    root.querySelectorAll('[data-dokfilter]').forEach(function (b) {
+      b.onclick = function () {
+        PK.views.dokumen.filter = b.dataset.dokfilter;
+        PK.views.dokumen.renderChip();
+        PK.views.dokumen.render();
+      };
+    });
+  },
+
+  render: function () {
+    const root = document.getElementById('pkView');
+    const semua = PK.views.dokumen.data;
+    const jenisUnik = {};
+    semua.forEach(function (d) { jenisUnik[d.Jenis || 'Lainnya'] = 1; });
+
+    root.querySelector('#dokTotal').textContent = semua.length;
+    root.querySelector('#dokJenis').textContent = Object.keys(jenisUnik).length;
+    const terbaru = semua.slice().sort(function (a, b) { return String(b.Tanggal).localeCompare(String(a.Tanggal)); })[0];
+    root.querySelector('#dokTerbaru').textContent = terbaru ? terbaru.Nama : '-';
+
+    const q = PK.views.dokumen.cari;
+    const tampil = semua.filter(function (d) {
+      if (PK.views.dokumen.filter !== 'semua' && (d.Jenis || 'Lainnya') !== PK.views.dokumen.filter) return false;
+      if (!q) return true;
+      return String(d.Nama).toLowerCase().indexOf(q) >= 0 || String(d.Catatan || '').toLowerCase().indexOf(q) >= 0;
+    });
+
+    if (!tampil.length) {
+      root.querySelector('#dokGrid').innerHTML =
+        '<div class="pk-card pk-anim pk-delay-2 p-12 text-center sm:col-span-2 lg:col-span-3">' +
+          '<span class="mk" style="font-size:48px;color:var(--muted)">folder_open</span>' +
+          '<div class="text-[14px] font-bold mt-3">Belum ada dokumen tersimpan</div>' +
+          '<div class="text-[12.5px] mt-1" style="color:var(--muted)">Simpan tautan berkas penting keluarga seperti KK, akta, atau polis asuransi.</div>' +
+        '</div>';
+      return;
+    }
+
+    root.querySelector('#dokGrid').innerHTML = tampil.map(function (d, i) {
+      const info = PK.views.dokumen.infoJenis(d.Jenis);
+      const adaTautan = String(d.Tautan || '').trim().length > 0;
+      return '<div class="pk-card pk-anim pk-hover-lift p-4 flex flex-col gap-3" style="animation-delay:' + Math.min(i * 0.03, 0.3) + 's">' +
+        '<div class="flex items-start gap-3">' +
+          '<div class="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0" style="background:color-mix(in srgb, ' + info.warna + ' 14%, transparent)">' +
+            '<span class="mk" style="color:' + info.warna + ';font-size:22px">' + info.ikon + '</span></div>' +
+          '<div class="flex-1 min-w-0">' +
+            '<div class="font-extrabold text-[13.5px] leading-snug">' + d.Nama + '</div>' +
+            '<div class="text-[11px] mt-0.5" style="color:var(--muted)">' + (d.Jenis || 'Lainnya') + ' · ' + PK.tgl(d.Tanggal) + '</div>' +
+          '</div>' +
+        '</div>' +
+        (d.Catatan ? '<div class="text-[12px] leading-relaxed" style="color:var(--muted)">' + d.Catatan + '</div>' : '') +
+        '<div class="mt-auto flex items-center gap-2 pt-1">' +
+          '<span class="pk-badge pk-badge-mute">' + PK.labelPemilik(d.Ditambahkan_Oleh) + '</span>' +
+          '<div class="ml-auto flex gap-1.5">' +
+            (adaTautan ? '<button class="pk-btn pk-btn-sm pk-btn-primary" data-buka="' + d.ID_Dokumen + '"><span class="mk" style="font-size:16px">open_in_new</span> Buka</button>' : '') +
+            '<button class="pk-icon-btn !w-8 !h-8" data-ubah="' + d.ID_Dokumen + '"><span class="mk" style="font-size:16px">edit</span></button>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+
+    root.querySelectorAll('[data-buka]').forEach(function (b) {
+      b.onclick = function () {
+        const d = PK.views.dokumen.data.filter(function (x) { return x.ID_Dokumen === b.dataset.buka; })[0];
+        let url = String(d.Tautan || '').trim();
+        if (url && !/^https?:\/\//i.test(url)) url = 'https://' + url;
+        window.open(url, '_blank');
+      };
+    });
+    root.querySelectorAll('[data-ubah]').forEach(function (b) {
+      b.onclick = function () {
+        const d = PK.views.dokumen.data.filter(function (x) { return x.ID_Dokumen === b.dataset.ubah; })[0];
+        PK.views.dokumen.form(d);
+      };
+    });
+  },
+
+  form: function (dok) {
+    PK.form({
+      judul: dok ? 'Ubah Dokumen' : 'Tambah Dokumen', ikon: 'folder_shared', sheet: 'Dokumen', idField: 'ID_Dokumen',
+      nilai: dok || { Jenis: 'Identitas', Ditambahkan_Oleh: PK.user.Peran, Tanggal: PK.hariIni() },
+      hapus: !!dok,
+      fields: [
+        { kunci: 'Nama', label: 'Nama Dokumen', wajib: true, kolom: 2, placeholder: 'mis. Kartu Keluarga 2026' },
+        { kunci: 'Jenis', label: 'Jenis Berkas', tipe: 'pilih', opsi: PK.views.dokumen.JENIS.map(function (j) {
+            return { nilai: j.nilai, label: j.nilai };
+          }) },
+        { kunci: 'Ditambahkan_Oleh', label: 'Ditambahkan Oleh', tipe: 'pilih', opsi: [
+            { nilai: 'keluarga', label: 'Keluarga' },
+            { nilai: 'suami', label: PK.labelPemilik('suami') }, { nilai: 'istri', label: PK.labelPemilik('istri') } ] },
+        { kunci: 'Tautan', label: 'Tautan Berkas', kolom: 2, placeholder: 'https://drive.google.com/…' },
+        { kunci: 'Catatan', label: 'Catatan', tipe: 'area', kolom: 2, placeholder: 'mis. disimpan di lemari dokumen, masa berlaku 2030' },
+        { kunci: 'Tanggal', label: 'Tanggal', tipe: 'tanggal' }
+      ],
+      setelahSimpan: function () { PK.views.dokumen.muat(); }
+    });
+  }
+};
+</script>

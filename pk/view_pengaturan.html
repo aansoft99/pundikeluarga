@@ -1,0 +1,446 @@
+<div class="space-y-3.5">
+
+  <div class="pk-card pk-anim p-5">
+    <div class="flex flex-wrap items-center gap-4">
+      <div id="pgAvatar" class="w-16 h-16 rounded-3xl flex items-center justify-center font-extrabold text-[24px] text-white shrink-0" style="background:var(--primary)">?</div>
+      <div class="flex-1 min-w-[180px]">
+        <div id="pgNama" class="font-extrabold text-[17px]">-</div>
+        <div id="pgEmail" class="text-[12.5px]" style="color:var(--muted)">-</div>
+        <div class="flex flex-wrap items-center gap-2 mt-2">
+          <span id="pgPeran" class="pk-badge pk-badge-info">-</span>
+          <span id="pgKeluarga" class="pk-badge pk-badge-mute">-</span>
+        </div>
+      </div>
+      <button id="pgEditProfil" class="pk-btn pk-btn-outline"><span class="mk">person_edit</span> Ubah Profil</button>
+    </div>
+  </div>
+
+  <div class="grid lg:grid-cols-2 gap-3.5">
+    <div class="pk-card pk-anim pk-delay-1 p-5">
+      <div class="flex items-center gap-2.5 mb-4">
+        <span class="mk" style="color:var(--primary)">groups</span>
+        <div class="font-extrabold text-[14.5px]">Keluarga & Pasangan</div>
+      </div>
+      <div class="space-y-3">
+        <div class="pk-soft p-3.5 flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <div class="text-[11.5px] font-bold" style="color:var(--muted)">Nama Keluarga</div>
+            <div id="pgNamaKeluarga" class="font-bold text-[13.5px] truncate">-</div>
+          </div>
+          <button id="pgEditKeluarga" class="pk-icon-btn !w-8 !h-8"><span class="mk" style="font-size:16px">edit</span></button>
+        </div>
+        <div class="pk-soft p-3.5">
+          <div class="text-[11.5px] font-bold" style="color:var(--muted)">Kode Undangan Keluarga</div>
+          <div class="flex items-center gap-2 mt-1.5">
+            <div id="pgKode" class="font-extrabold text-[16px] tracking-[.18em]">-</div>
+            <button id="pgSalin" class="pk-btn pk-btn-sm pk-btn-outline ml-auto"><span class="mk" style="font-size:16px">content_copy</span> Salin</button>
+          </div>
+          <div class="text-[11.5px] mt-2" style="color:var(--muted)">Bagikan kode ini ke pasangan agar terhubung ke data keluarga yang sama.</div>
+        </div>
+        <div class="pk-soft p-3.5 flex items-center gap-3">
+          <div id="pgAvaPasangan" class="w-9 h-9 rounded-xl flex items-center justify-center font-extrabold text-[13px] text-white" style="background:#db2777">?</div>
+          <div class="min-w-0">
+            <div class="text-[11.5px] font-bold" style="color:var(--muted)">Terhubung dengan</div>
+            <div id="pgPasangan" class="font-bold text-[13.5px] truncate">Belum tersambung</div>
+          </div>
+          <span id="pgStatusPasangan" class="pk-badge pk-badge-warn ml-auto">Menunggu</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="pk-card pk-anim pk-delay-2 p-5">
+      <div class="flex items-center gap-2.5 mb-4">
+        <span class="mk" style="color:var(--primary)">shield_lock</span>
+        <div class="font-extrabold text-[14.5px]">Keamanan & Privasi</div>
+      </div>
+      <div class="space-y-1">
+        <div class="flex items-center gap-3 py-3">
+          <div class="flex-1 min-w-0">
+            <div class="font-bold text-[13px]">Kunci PIN Aplikasi</div>
+            <div class="text-[11.5px]" style="color:var(--muted)">Minta PIN setiap membuka aplikasi.</div>
+          </div>
+          <button id="pgPinToggle" class="pg-tog" data-tog="pin"></button>
+        </div>
+        <div class="pk-sep"></div>
+        <div id="pgPinBaris" class="flex items-center gap-3 py-3 pk-hide">
+          <div class="flex-1 min-w-0">
+            <div class="font-bold text-[13px]">Ubah PIN</div>
+            <div id="pgPinInfo" class="text-[11.5px]" style="color:var(--muted)">PIN aktif.</div>
+          </div>
+          <button id="pgPinUbah" class="pk-btn pk-btn-sm pk-btn-outline">Ubah PIN</button>
+        </div>
+        <div id="pgPinSep" class="pk-sep pk-hide"></div>
+        <div class="flex items-center gap-3 py-3">
+          <div class="flex-1 min-w-0">
+            <div class="font-bold text-[13px]">Kunci Sidik Jari</div>
+            <div class="text-[11.5px]" style="color:var(--muted)">Buka cepat dengan biometrik perangkat.</div>
+          </div>
+          <button id="pgBioToggle" class="pg-tog" data-tog="bio"></button>
+        </div>
+        <div class="pk-sep"></div>
+        <div class="flex items-center gap-3 py-3">
+          <div class="flex-1 min-w-0">
+            <div class="font-bold text-[13px]">Sembunyikan Nominal</div>
+            <div class="text-[11.5px]" style="color:var(--muted)">Tampilkan saldo sebagai Rp •••.</div>
+          </div>
+          <button id="pgHideToggle" class="pg-tog" data-tog="hide"></button>
+        </div>
+        <div class="pk-sep"></div>
+        <div class="flex items-center gap-3 py-3">
+          <div class="flex-1 min-w-0">
+            <div class="font-bold text-[13px]">Mode Gelap</div>
+            <div class="text-[11.5px]" style="color:var(--muted)">Tema gelap yang nyaman untuk malam.</div>
+          </div>
+          <button id="pgTemaToggle" class="pg-tog" data-tog="tema"></button>
+        </div>
+      </div>
+    </div>
+
+    <div class="pk-card pk-anim pk-delay-3 p-5">
+      <div class="flex items-center gap-2.5 mb-4">
+        <span class="mk" style="color:var(--primary)">auto_awesome</span>
+        <div class="font-extrabold text-[14.5px]">Fitur AI (Scan & Chat)</div>
+      </div>
+      <div class="pk-soft p-3.5 flex items-center gap-3">
+        <span id="pgAiIkon" class="mk" style="font-size:26px;color:var(--muted)">smart_toy</span>
+        <div class="flex-1 min-w-0">
+          <div class="font-bold text-[13px]">Status Gemini</div>
+          <div id="pgAiStatus" class="text-[11.5px]" style="color:var(--muted)">Memeriksa…</div>
+        </div>
+        <button id="pgAiAtur" class="pk-btn pk-btn-sm pk-btn-primary">Atur Key</button>
+      </div>
+      <div class="text-[11.5px] mt-3 leading-relaxed" style="color:var(--muted)">
+        Tanpa API key, pencatatan tetap berjalan memakai pembaca aturan sederhana. Dengan key Gemini, scan struk & chat menjadi jauh lebih pintar.
+      </div>
+    </div>
+
+    <div class="pk-card pk-anim pk-delay-3 p-5">
+      <div class="flex items-center gap-2.5 mb-4">
+        <span class="mk" style="color:var(--primary)">database</span>
+        <div class="font-extrabold text-[14.5px]">Database</div>
+      </div>
+      <div class="space-y-2.5">
+        <div class="pk-soft p-3.5">
+          <div class="text-[11.5px] font-bold" style="color:var(--muted)">ID Spreadsheet</div>
+          <div id="pgSsId" class="font-bold text-[12.5px] break-all mt-0.5">-</div>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <a id="pgSsBuka" class="pk-btn pk-btn-sm pk-btn-outline" target="_blank" rel="noopener"><span class="mk" style="font-size:16px">table_chart</span> Buka Spreadsheet</a>
+          <button id="pgSsGanti" class="pk-btn pk-btn-sm pk-btn-outline"><span class="mk" style="font-size:16px">link</span> Pakai Spreadsheet Lain</button>
+          <button id="pgSsReset" class="pk-btn pk-btn-sm pk-btn-danger"><span class="mk" style="font-size:16px">restart_alt</span> Buat Ulang Database</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="pk-card pk-anim pk-delay-3 p-5">
+    <div class="flex items-center gap-2.5 mb-4">
+      <span class="mk" style="color:var(--primary)">manage_accounts</span>
+      <div class="font-extrabold text-[14.5px]">Akun</div>
+    </div>
+    <div class="flex flex-wrap gap-2.5">
+      <button id="pgGantiSandi" class="pk-btn pk-btn-outline"><span class="mk">password</span> Ganti Kata Sandi</button>
+      <button id="pgKeluar" class="pk-btn pk-btn-danger"><span class="mk">logout</span> Keluar</button>
+      <div class="ml-auto text-[11.5px] self-center" style="color:var(--muted)">PundiKeluarga v1.0.0</div>
+    </div>
+  </div>
+</div>
+
+<script>
+PK.views.pengaturan = {
+  aiAktif: false,
+
+  tog: function (aktif) {
+    return '<span style="position:absolute;top:3px;left:' + (aktif ? '23px' : '3px') + ';width:20px;height:20px;border-radius:999px;background:#fff;transition:.22s cubic-bezier(.22,1,.36,1);box-shadow:0 1px 3px rgba(0,0,0,.25)"></span>';
+  },
+  setTog: function (el, aktif) {
+    el.style.background = aktif ? 'var(--primary)' : 'var(--surface-3)';
+    el.innerHTML = PK.views.pengaturan.tog(aktif);
+  },
+
+  init: async function (root) {
+    root.querySelectorAll('.pg-tog').forEach(function (el) {
+      el.style.cssText = 'position:relative;width:46px;height:26px;border-radius:999px;flex-shrink:0;transition:background .22s;border:none;cursor:pointer';
+    });
+
+    root.querySelector('#pgEditProfil').onclick = function () { PK.views.pengaturan.formProfil(); };
+    root.querySelector('#pgEditKeluarga').onclick = function () { PK.views.pengaturan.formKeluarga(); };
+    root.querySelector('#pgSalin').onclick = function () { PK.views.pengaturan.salinKode(root.querySelector('#pgKode').textContent); };
+    root.querySelector('#pgPinUbah').onclick = function () { PK.views.pengaturan.formPin(); };
+    root.querySelector('#pgGantiSandi').onclick = function () { PK.views.pengaturan.formSandi(); };
+    root.querySelector('#pgAiAtur').onclick = function () { PK.views.pengaturan.formAi(); };
+    root.querySelector('#pgSsGanti').onclick = function () { PK.views.pengaturan.formSpreadsheet(); };
+    root.querySelector('#pgSsReset').onclick = function () { PK.views.pengaturan.resetDatabase(); };
+    root.querySelector('#pgKeluar').onclick = function () { PK.views.pengaturan.keluar(); };
+
+    root.querySelector('#pgPinToggle').onclick = function () {
+      if (PK.lock.aktif) { PK.views.pengaturan.matikanPin(); } else { PK.views.pengaturan.formPin(); }
+    };
+    root.querySelector('#pgBioToggle').onclick = async function () {
+      const baru = !PK.lock.bio;
+      if (baru) {
+        try {
+          if (!window.PublicKeyCredential || !PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable) {
+            PK.toast('Perangkat ini belum mendukung sidik jari.', 'warning'); return;
+          }
+          const siap = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+          if (!siap) { PK.toast('Sidik jari tidak tersedia di perangkat ini.', 'warning'); return; }
+        } catch (e) { PK.toast('Sidik jari tidak tersedia.', 'warning'); return; }
+      }
+      PK.lock.bio = baru; store.set('pk_bio', baru ? '1' : '0');
+      PK.views.pengaturan.render();
+      PK.toast(baru ? 'Kunci sidik jari diaktifkan.' : 'Kunci sidik jari dimatikan.');
+    };
+    root.querySelector('#pgHideToggle').onclick = function () {
+      PK.hideSaldo = !PK.hideSaldo; PK.simpanGlobal(); terapkanHide();
+      PK.views.pengaturan.render();
+    };
+    root.querySelector('#pgTemaToggle').onclick = function () {
+      PK.tema = PK.tema === 'dark' ? 'light' : 'dark'; terapkanTema(); PK.simpanGlobal();
+      PK.views.pengaturan.render();
+    };
+
+    PK.views.pengaturan.render();
+    PK.views.pengaturan.muatAi();
+  },
+
+  render: function () {
+    const root = document.getElementById('pkView');
+    const u = PK.user, k = PK.keluarga;
+
+    root.querySelector('#pgAvatar').textContent = u.Avatar || u.Nama.charAt(0).toUpperCase();
+    root.querySelector('#pgAvatar').style.background = PK.warnaPemilik(u.Peran);
+    root.querySelector('#pgNama').textContent = u.Nama;
+    root.querySelector('#pgEmail').textContent = u.Email;
+    root.querySelector('#pgPeran').textContent = u.Peran === 'suami' ? 'Suami' : 'Istri';
+    root.querySelector('#pgKeluarga').textContent = k.Nama_Keluarga;
+    root.querySelector('#pgNamaKeluarga').textContent = k.Nama_Keluarga;
+    root.querySelector('#pgKode').textContent = k.Kode_Undangan || '-';
+
+    const p = PK.pasangan;
+    root.querySelector('#pgPasangan').textContent = p ? p.Nama + ' (' + p.Email + ')' : 'Belum tersambung';
+    root.querySelector('#pgAvaPasangan').textContent = p ? (p.Avatar || p.Nama.charAt(0).toUpperCase()) : '?';
+    const st = root.querySelector('#pgStatusPasangan');
+    st.textContent = p ? 'Terhubung' : 'Menunggu';
+    st.className = 'pk-badge ml-auto ' + (p ? 'pk-badge-ok' : 'pk-badge-warn');
+
+    PK.views.pengaturan.setTog(root.querySelector('#pgPinToggle'), PK.lock.aktif);
+    PK.views.pengaturan.setTog(root.querySelector('#pgBioToggle'), !!PK.lock.bio);
+    PK.views.pengaturan.setTog(root.querySelector('#pgHideToggle'), PK.hideSaldo);
+    PK.views.pengaturan.setTog(root.querySelector('#pgTemaToggle'), PK.tema === 'dark');
+
+    root.querySelector('#pgPinBaris').classList.toggle('pk-hide', !PK.lock.aktif);
+    root.querySelector('#pgPinSep').classList.toggle('pk-hide', !PK.lock.aktif);
+    root.querySelector('#pgPinInfo').textContent = 'PIN ' + (PK.lock.pin ? PK.lock.pin.length : 4) + ' digit aktif.';
+
+    const info = PK.info || {};
+    root.querySelector('#pgSsId').textContent = info.spreadsheetId || '-';
+    const a = root.querySelector('#pgSsBuka');
+    if (info.spreadsheetUrl) { a.href = info.spreadsheetUrl; a.classList.remove('pk-hide'); }
+    else a.classList.add('pk-hide');
+  },
+
+  muatAi: async function () {
+    try {
+      const s = await PK.api('apiStatusAi', PK.token);
+      PK.views.pengaturan.aiAktif = !!s.aktif;
+      const root = document.getElementById('pkView');
+      root.querySelector('#pgAiStatus').textContent = s.aktif ? 'Aktif · model ' + s.model : 'Belum aktif · memakai pembaca aturan sederhana';
+      root.querySelector('#pgAiIkon').textContent = s.aktif ? 'smart_toy' : 'smart_toy';
+      root.querySelector('#pgAiIkon').style.color = s.aktif ? 'var(--success)' : 'var(--muted)';
+      root.querySelector('#pgAiAtur').textContent = s.aktif ? 'Ganti Key' : 'Atur Key';
+    } catch (e) {
+      document.getElementById('pgAiStatus').textContent = 'Status tidak tersedia.';
+    }
+  },
+
+  salinKode: function (kode) {
+    try {
+      navigator.clipboard.writeText(kode);
+      PK.toast('Kode undangan disalin.');
+    } catch (e) { PK.toast('Gagal menyalin. Salin manual: ' + kode, 'warning'); }
+  },
+
+  formProfil: function () {
+    PK.modal({
+      judul: 'Ubah Profil', ikon: 'person_edit', lebar: true,
+      isi: '<div class="grid sm:grid-cols-2 gap-3.5">' +
+        '<div class="sm:col-span-2"><label class="pk-label">Nama Lengkap</label><input id="pfNama" class="pk-input" value="' + PK.user.Nama + '"></div>' +
+        '<div><label class="pk-label">Email</label><input id="pfEmail" type="email" class="pk-input" value="' + PK.user.Email + '"></div>' +
+        '<div><label class="pk-label">Inisial Avatar</label><input id="pfAvatar" class="pk-input" maxlength="1" value="' + (PK.user.Avatar || PK.user.Nama.charAt(0).toUpperCase()) + '"></div>' +
+        '</div>',
+      footer: '<button class="pk-btn pk-btn-outline" data-tutup>Batal</button><button class="pk-btn pk-btn-primary" data-simpan><span class="mk">save</span> Simpan</button>',
+      setelah: function (wrap) {
+        wrap.querySelector('[data-simpan]').onclick = async function () {
+          const btn = this; btn.disabled = true;
+          try {
+            const nama = wrap.querySelector('#pfNama').value.trim();
+            const email = wrap.querySelector('#pfEmail').value.trim();
+            if (!nama || !email) { PK.toast('Nama dan email wajib diisi.', 'warning'); btn.disabled = false; return; }
+            const hasil = await PK.api('apiUpdateProfil', PK.token, { nama: nama, email: email, avatar: wrap.querySelector('#pfAvatar').value });
+            PK.user = hasil.user;
+            PK.tutupModal();
+            PK.toast('Profil diperbarui.');
+            await PK.muatData();
+            PK.views.pengaturan.render();
+          } catch (err) { PK.toast(err.message, 'error'); btn.disabled = false; }
+        };
+      }
+    });
+  },
+
+  formKeluarga: function () {
+    PK.modal({
+      judul: 'Ubah Data Keluarga', ikon: 'groups', lebar: true,
+      isi: '<div class="grid sm:grid-cols-2 gap-3.5">' +
+        '<div class="sm:col-span-2"><label class="pk-label">Nama Keluarga</label><input id="pkNama" class="pk-input" value="' + PK.keluarga.Nama_Keluarga + '"></div>' +
+        '<div><label class="pk-label">Mata Uang</label><div class="pk-select-wrap"><select id="pkUang" class="pk-select">' +
+          ['IDR|Rupiah (Rp)', 'USD|Dolar ($)', 'MYR|Ringgit (RM)', 'SGD|Dolar Singapura (S$)'].map(function (x) {
+            const v = x.split('|');
+            return '<option value="' + v[0] + '"' + (PK.keluarga.Mata_Uang === v[0] ? ' selected' : '') + '>' + v[1] + '</option>';
+          }).join('') + '</select></div></div>' +
+        '<div><label class="pk-label">Kode Undangan</label><input class="pk-input" value="' + (PK.keluarga.Kode_Undangan || '') + '" disabled></div>' +
+        '</div>',
+      footer: '<button class="pk-btn pk-btn-outline" data-tutup>Batal</button><button class="pk-btn pk-btn-primary" data-simpan><span class="mk">save</span> Simpan</button>',
+      setelah: function (wrap) {
+        wrap.querySelector('[data-simpan]').onclick = async function () {
+          const btn = this; btn.disabled = true;
+          try {
+            const nama = wrap.querySelector('#pkNama').value.trim();
+            if (!nama) { PK.toast('Nama keluarga wajib diisi.', 'warning'); btn.disabled = false; return; }
+            const hasil = await PK.api('apiUpdateKeluarga', PK.token, { namaKeluarga: nama, mataUang: wrap.querySelector('#pkUang').value });
+            PK.keluarga = hasil.keluarga;
+            PK.tutupModal();
+            PK.toast('Data keluarga diperbarui.');
+            await PK.muatData();
+            PK.views.pengaturan.render();
+          } catch (err) { PK.toast(err.message, 'error'); btn.disabled = false; }
+        };
+      }
+    });
+  },
+
+  formPin: function () {
+    PK.modal({
+      judul: PK.lock.aktif ? 'Ubah PIN' : 'Buat PIN', ikon: 'pin', lebar: true, tanpaTutupLuar: true,
+      isi: '<div class="grid sm:grid-cols-2 gap-3.5">' +
+        '<div><label class="pk-label">PIN Baru (4–6 digit)</label><input id="pnBaru" type="password" inputmode="numeric" maxlength="6" class="pk-input pk-num" placeholder="••••"></div>' +
+        '<div><label class="pk-label">Ulangi PIN</label><input id="pnUlang" type="password" inputmode="numeric" maxlength="6" class="pk-input pk-num" placeholder="••••"></div>' +
+        '</div>' +
+        '<div class="text-[11.5px] mt-3 leading-relaxed" style="color:var(--muted)">PIN disimpan di perangkat ini saja dan dipakai untuk membuka aplikasi.</div>',
+      footer: '<button class="pk-btn pk-btn-outline" data-tutup>Batal</button><button class="pk-btn pk-btn-primary" data-simpan><span class="mk">lock</span> Simpan PIN</button>',
+      setelah: function (wrap) {
+        wrap.querySelector('[data-simpan]').onclick = function () {
+          const a = wrap.querySelector('#pnBaru').value.trim();
+          const b = wrap.querySelector('#pnUlang').value.trim();
+          if (!/^\d{4,6}$/.test(a)) { PK.toast('PIN harus 4–6 angka.', 'warning'); return; }
+          if (a !== b) { PK.toast('PIN tidak sama.', 'warning'); return; }
+          PK.lock.pin = a; PK.lock.aktif = true;
+          store.set('pk_pin', a); store.set('pk_lock', '1');
+          PK.tutupModal();
+          PK.toast('PIN aplikasi aktif.');
+          PK.views.pengaturan.render();
+        };
+      }
+    });
+  },
+
+  matikanPin: async function () {
+    if (!(await PK.konfirmasi({ pesan: 'Matikan kunci PIN aplikasi?', labelOk: 'Matikan', tipe: 'danger' }))) return;
+    PK.lock.aktif = false; PK.lock.pin = '';
+    store.set('pk_lock', '0'); store.del('pk_pin');
+    PK.toast('Kunci PIN dimatikan.');
+    PK.views.pengaturan.render();
+  },
+
+  formSandi: function () {
+    PK.modal({
+      judul: 'Ganti Kata Sandi', ikon: 'password', lebar: true,
+      isi: '<div class="grid gap-3.5">' +
+        '<div><label class="pk-label">Kata Sandi Lama</label><input id="gsLama" type="password" class="pk-input" placeholder="••••••"></div>' +
+        '<div><label class="pk-label">Kata Sandi Baru (min. 6 karakter)</label><input id="gsBaru" type="password" class="pk-input" placeholder="••••••"></div>' +
+        '<div><label class="pk-label">Ulangi Kata Sandi Baru</label><input id="gsUlang" type="password" class="pk-input" placeholder="••••••"></div>' +
+        '</div>',
+      footer: '<button class="pk-btn pk-btn-outline" data-tutup>Batal</button><button class="pk-btn pk-btn-primary" data-simpan><span class="mk">save</span> Simpan</button>',
+      setelah: function (wrap) {
+        wrap.querySelector('[data-simpan]').onclick = async function () {
+          const btn = this; btn.disabled = true;
+          try {
+            const baru = wrap.querySelector('#gsBaru').value;
+            if (baru !== wrap.querySelector('#gsUlang').value) { PK.toast('Kata sandi baru tidak sama.', 'warning'); btn.disabled = false; return; }
+            await PK.api('apiGantiPassword', PK.token, { lama: wrap.querySelector('#gsLama').value, baru: baru });
+            PK.tutupModal();
+            PK.toast('Kata sandi berhasil diganti.');
+          } catch (err) { PK.toast(err.message, 'error'); btn.disabled = false; }
+        };
+      }
+    });
+  },
+
+  formAi: function () {
+    PK.modal({
+      judul: 'Kunci API Gemini', ikon: 'key', lebar: true,
+      isi: '<label class="pk-label">API Key</label>' +
+        '<input id="aiKey" type="password" class="pk-input" placeholder="AIza…">' +
+        '<div class="text-[11.5px] mt-3 leading-relaxed" style="color:var(--muted)">Dapatkan kunci gratis di Google AI Studio (aistudio.google.com). Kunci disimpan pada properti skrip dan hanya dipakai server untuk memproses struk & chat.</div>' +
+        (PK.views.pengaturan.aiAktif ? '<button class="pk-btn pk-btn-sm pk-btn-danger mt-3" data-hapuskey>Hapus Key</button>' : ''),
+      footer: '<button class="pk-btn pk-btn-outline" data-tutup>Batal</button><button class="pk-btn pk-btn-primary" data-simpan><span class="mk">save</span> Simpan</button>',
+      setelah: function (wrap) {
+        const hapus = wrap.querySelector('[data-hapuskey]');
+        if (hapus) hapus.onclick = async function () {
+          try {
+            await PK.api('apiSimpanGeminiKey', PK.token, '');
+            PK.tutupModal();
+            PK.toast('Kunci AI dihapus.');
+            PK.views.pengaturan.muatAi();
+          } catch (err) { PK.toast(err.message, 'error'); }
+        };
+        wrap.querySelector('[data-simpan]').onclick = async function () {
+          const btn = this; btn.disabled = true;
+          try {
+            await PK.api('apiSimpanGeminiKey', PK.token, wrap.querySelector('#aiKey').value.trim());
+            PK.tutupModal();
+            PK.toast('Kunci AI disimpan.');
+            PK.views.pengaturan.muatAi();
+          } catch (err) { PK.toast(err.message, 'error'); btn.disabled = false; }
+        };
+      }
+    });
+  },
+
+  formSpreadsheet: function () {
+    PK.modal({
+      judul: 'Pakai Spreadsheet yang Ada', ikon: 'link', lebar: true,
+      isi: '<label class="pk-label">ID Spreadsheet</label>' +
+        '<input id="ssId" class="pk-input" placeholder="1AbC…xyz" value="' + ((PK.info && PK.info.spreadsheetId) || '') + '">' +
+        '<div class="text-[11.5px] mt-3 leading-relaxed" style="color:var(--muted)">Ambil dari URL Spreadsheet antara <b>/d/</b> dan <b>/edit</b>. Pastikan sheet sudah berisi tabel PundiKeluarga.</div>',
+      footer: '<button class="pk-btn pk-btn-outline" data-tutup>Batal</button><button class="pk-btn pk-btn-primary" data-simpan>Simpan</button>',
+      setelah: function (wrap) {
+        wrap.querySelector('[data-simpan]').onclick = async function () {
+          try {
+            await PK.api('apiSimpanSpreadsheet', PK.token, wrap.querySelector('#ssId').value.trim());
+            PK.toast('Spreadsheet tersimpan. Memuat ulang…');
+            setTimeout(function () { location.reload(); }, 700);
+          } catch (err) { PK.toast(err.message, 'error'); }
+        };
+      }
+    });
+  },
+
+  resetDatabase: async function () {
+    if (!(await PK.konfirmasi({ pesan: 'Buat ulang database dan isi contoh data keluarga? Seluruh data saat ini akan dikosongkan.', labelOk: 'Buat Ulang', tipe: 'danger' }))) return;
+    try {
+      await PK.api('apiSetupDatabase', PK.token);
+      PK.toast('Database dibuat ulang. Memuat ulang…');
+      setTimeout(function () { location.reload(); }, 800);
+    } catch (err) { PK.toast(err.message, 'error'); }
+  },
+
+  keluar: async function () {
+    if (!(await PK.konfirmasi({ pesan: 'Keluar dari akun ini?', labelOk: 'Keluar', tipe: 'danger' }))) return;
+    try { await PK.api('apiKeluar', PK.token); } catch (e) { }
+    PK.token = ''; store.del('pk_token');
+    tampilAuth();
+  }
+};
+</script>

@@ -1,0 +1,314 @@
+<div class="space-y-3.5">
+
+  <div class="pk-card pk-anim p-3.5 flex flex-wrap items-center gap-2.5">
+    <div class="flex-1 min-w-[180px] relative">
+      <span class="mk absolute left-3 top-1/2 -translate-y-1/2" style="color:var(--muted);font-size:18px">search</span>
+      <input id="trxCari" class="pk-input !pl-10" placeholder="Cari catatan, kategori, dompet…">
+    </div>
+    <div class="pk-chip-scroll">
+      <button class="pk-pill aktif" data-tipe="">Semua</button>
+      <button class="pk-pill" data-tipe="pemasukan">Masuk</button>
+      <button class="pk-pill" data-tipe="pengeluaran">Keluar</button>
+    </div>
+    <button id="trxScan" class="pk-btn pk-btn-outline"><span class="mk">document_scanner</span> Scan Struk</button>
+    <button id="trxChat" class="pk-btn pk-btn-outline"><span class="mk">forum</span> Chat AI</button>
+    <button id="trxTambah" class="pk-btn pk-btn-primary"><span class="mk">add</span> Tambah</button>
+  </div>
+
+  <div id="trxTotal" class="grid grid-cols-3 gap-3.5"></div>
+
+  <div class="pk-card pk-anim pk-delay-1 overflow-hidden">
+    <div id="trxDaftar" class="p-2"></div>
+  </div>
+</div>
+
+<script>
+PK.views.transaksi = {
+  state: { tipe: '', q: '' },
+  data: null,
+
+  init: async function (root, params) {
+    const s = PK.views.transaksi.state;
+    root.querySelector('#trxCari').value = s.q;
+    root.querySelector('#trxCari').oninput = function (e) {
+      s.q = e.target.value.toLowerCase();
+      PK.views.transaksi.render();
+    };
+    root.querySelectorAll('[data-tipe]').forEach(function (b) {
+      b.classList.toggle('aktif', b.dataset.tipe === s.tipe);
+      b.onclick = function () {
+        s.tipe = b.dataset.tipe;
+        root.querySelectorAll('[data-tipe]').forEach(function (x) { x.classList.toggle('aktif', x === b); });
+        PK.views.transaksi.render();
+      };
+    });
+    root.querySelector('#trxTambah').onclick = function () { PK.formTransaksi(null, function () { PK.refresh(); }); };
+    root.querySelector('#trxScan').onclick = function () { PK.views.transaksi.modalScan(); };
+    root.querySelector('#trxChat').onclick = function () { PK.views.transaksi.modalChat(); };
+
+    await PK.views.transaksi.muat();
+    if (params && params.aksi === 'scan') PK.views.transaksi.modalScan();
+    if (params && params.aksi === 'chat') PK.views.transaksi.modalChat();
+  },
+
+  muat: async function () {
+    const hasil = await PK.api('apiList', PK.token, 'Transaksi', { urut: 'Tanggal' });
+    PK.views.transaksi.data = hasil.data;
+    PK.views.transaksi.render();
+  },
+
+  render: function () {
+    const root = document.getElementById('pkView');
+    const s = PK.views.transaksi.state;
+    let baris = PK.views.transaksi.data.slice();
+
+    if (s.tipe) baris = baris.filter(function (t) { return t.Tipe === s.tipe; });
+    if (s.q) {
+      baris = baris.filter(function (t) {
+        return (String(t.Catatan) + ' ' + PK.labelKategori(t.ID_Kategori) + ' ' + PK.labelDompet(t.ID_Dompet)).toLowerCase().indexOf(s.q) >= 0;
+      });
+    }
+
+    const masuk = baris.filter(function (t) { return t.Tipe === 'pemasukan'; }).reduce(function (a, t) { return a + (Number(t.Jumlah) || 0); }, 0);
+    const keluar = baris.filter(function (t) { return t.Tipe === 'pengeluaran'; }).reduce(function (a, t) { return a + (Number(t.Jumlah) || 0); }, 0);
+
+    root.querySelector('#trxTotal').innerHTML =
+      '<div class="pk-card p-3.5"><div class="text-[11px] font-bold" style="color:var(--muted)">Pemasukan</div>' +
+        '<div class="text-[15px] font-extrabold pk-num mt-1" style="color:var(--success)">' + PK.rpPenuh(masuk) + '</div></div>' +
+      '<div class="pk-card p-3.5"><div class="text-[11px] font-bold" style="color:var(--muted)">Pengeluaran</div>' +
+        '<div class="text-[15px] font-extrabold pk-num mt-1" style="color:var(--danger)">' + PK.rpPenuh(keluar) + '</div></div>' +
+      '<div class="pk-card p-3.5"><div class="text-[11px] font-bold" style="color:var(--muted)">Selisih</div>' +
+        '<div class="text-[15px] font-extrabold pk-num mt-1">' + PK.rpPenuh(masuk - keluar) + '</div>' +
+        '<div class="text-[10.5px] mt-0.5" style="color:var(--muted)">' + baris.length + ' transaksi</div></div>';
+
+    const wadah = root.querySelector('#trxDaftar');
+    if (!baris.length) {
+      wadah.innerHTML = '<div class="text-center py-14"><span class="mk" style="font-size:44px;color:var(--muted)">receipt_long</span>' +
+        '<div class="text-[13.5px] font-bold mt-2">Belum ada transaksi</div>' +
+        '<div class="text-[12px] mt-1" style="color:var(--muted)">Mulai catat lewat tombol Tambah, Scan Struk, atau Chat AI.</div></div>';
+      return;
+    }
+
+    const grup = {};
+    baris.forEach(function (t) { (grup[t.Tanggal] = grup[t.Tanggal] || []).push(t); });
+
+    wadah.innerHTML = Object.keys(grup).sort().reverse().map(function (tanggal) {
+      const items = grup[tanggal];
+      const totalHari = items.reduce(function (a, t) { return a + (t.Tipe === 'pemasukan' ? 1 : -1) * (Number(t.Jumlah) || 0); }, 0);
+      return '<div class="mb-1">' +
+        '<div class="flex items-center justify-between px-3 py-2">' +
+          '<span class="text-[11.5px] font-extrabold" style="color:var(--muted)">' + PK.tgl(tanggal) + ' · ' + PK.hariRelatif(tanggal) + '</span>' +
+          '<span class="text-[11.5px] font-bold pk-num" style="color:' + (totalHari >= 0 ? 'var(--success)' : 'var(--danger)') + '">' + (totalHari >= 0 ? '+' : '−') + PK.rpPenuh(Math.abs(totalHari)) + '</span>' +
+        '</div>' +
+        '<div class="pk-divide">' + items.map(function (t) {
+          const masuk2 = t.Tipe === 'pemasukan';
+          const warna = PK.warnaKategori(t.ID_Kategori);
+          const metode = t.Metode === 'scan' ? 'Scan struk' : (t.Metode === 'chat' ? 'Chat AI' : 'Manual');
+          return '<div class="flex items-center gap-3 px-3 py-2.5 hover:bg-[var(--surface-2)] transition-colors">' +
+            '<span class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style="background:' + warna + '22;color:' + warna + '">' +
+              '<span class="mk" style="font-size:18px">' + (masuk2 ? 'south_west' : 'north_east') + '</span></span>' +
+            '<div class="flex-1 min-w-0">' +
+              '<div class="text-[13px] font-bold truncate">' + PK.labelKategori(t.ID_Kategori) + '</div>' +
+              '<div class="text-[11px] truncate" style="color:var(--muted)">' + PK.labelDompet(t.ID_Dompet) + ' · ' + PK.labelPemilik(t.Pemilik) + ' · ' + metode + (t.Catatan ? ' · ' + t.Catatan : '') + '</div>' +
+            '</div>' +
+            '<div class="text-[13px] font-extrabold pk-num shrink-0" style="color:' + (masuk2 ? 'var(--success)' : 'var(--danger)') + '">' +
+              (masuk2 ? '+' : '−') + PK.rpPenuh(t.Jumlah) + '</div>' +
+            '<button class="pk-icon-btn !w-8 !h-8" data-ubah="' + t.ID_Transaksi + '"><span class="mk" style="font-size:17px">edit</span></button>' +
+            '<button class="pk-icon-btn !w-8 !h-8" data-hapus="' + t.ID_Transaksi + '"><span class="mk" style="font-size:17px">delete</span></button>' +
+          '</div>';
+        }).join('') + '</div>' +
+      '</div>';
+    }).join('');
+
+    wadah.querySelectorAll('[data-ubah]').forEach(function (b) {
+      b.onclick = function () {
+        const t = PK.views.transaksi.data.filter(function (x) { return x.ID_Transaksi === b.dataset.ubah; })[0];
+        PK.formTransaksi(t, function () { PK.refresh(); });
+      };
+    });
+    wadah.querySelectorAll('[data-hapus]').forEach(function (b) {
+      b.onclick = async function () {
+        if (!(await PK.konfirmasi({ pesan: 'Hapus transaksi ini?', labelOk: 'Hapus', tipe: 'danger' }))) return;
+        await PK.api('apiHapus', PK.token, 'Transaksi', b.dataset.hapus);
+        PK.toast('Transaksi dihapus.');
+        await PK.muatData();
+        PK.views.transaksi.muat();
+        PK.muatUlangPengingat();
+      };
+    });
+  },
+
+  /* -------------------- SCAN STRUK -------------------- */
+  modalScan: function () {
+    const wrap = PK.modal({
+      judul: 'Scan Struk / Bukti Transfer', ikon: 'document_scanner', lebar: true,
+      isi:
+        '<label id="dropStruk" class="block rounded-2xl border-2 border-dashed cursor-pointer p-8 text-center transition-colors" style="border-color:var(--border);background:var(--surface-2)">' +
+          '<span class="mk" style="font-size:44px;color:var(--primary)">photo_camera</span>' +
+          '<div class="text-[14px] font-bold mt-2">Ambil foto struk</div>' +
+          '<div class="text-[12px] mt-1" style="color:var(--muted)">Atau pilih gambar dari galeri. Foto diproses AI lalu Anda konfirmasi sebelum disimpan.</div>' +
+          '<input type="file" id="inputStruk" accept="image/*" capture="environment" class="hidden">' +
+        '</label>' +
+        '<div id="previewStruk" class="hidden mt-4"></div>' +
+        '<div id="hasilKandidat" class="mt-4"></div>',
+      footer: '<button class="pk-btn pk-btn-outline" data-tutup>Tutup</button>'
+    });
+
+    const input = wrap.querySelector('#inputStruk');
+    wrap.querySelector('#dropStruk').onclick = function () { input.click(); };
+    input.onchange = function () { PK.views.transaksi.prosesGambar(input.files[0], wrap); };
+  },
+
+  prosesGambar: async function (file, wrap) {
+    if (!file) return;
+    const area = wrap.querySelector('#previewStruk');
+    const hasil = wrap.querySelector('#hasilKandidat');
+    area.classList.remove('hidden');
+    area.innerHTML = '<div class="rounded-2xl overflow-hidden" style="border:1px solid var(--border)">' +
+      '<img id="imgStruk" class="w-full max-h-72 object-contain" style="background:var(--surface-2)"></div>';
+    hasil.innerHTML = '<div class="flex items-center gap-3 p-4 rounded-xl" style="background:var(--surface-2)">' +
+      '<span class="mk" style="color:var(--primary)">progress_activity</span><span class="text-[13px] font-semibold">Membaca struk…</span></div>';
+
+    try {
+      const kompres = await PK.views.transaksi.kompresGambar(file);
+      wrap.querySelector('#imgStruk').src = kompres.dataUrl;
+      const balas = await PK.api('apiAiScan', PK.token, { base64: kompres.base64, mimeType: kompres.mime });
+      if (!balas.ok) throw new Error(balas.pesan);
+      PK.views.transaksi.tampilkanKandidat(hasil, balas.kandidat, 'scan', balas.pesan);
+    } catch (err) {
+      hasil.innerHTML = '<div class="p-4 rounded-xl text-[12.5px]" style="background:color-mix(in srgb,var(--danger) 12%,transparent);color:var(--danger)">' + err.message + '</div>' +
+        '<button class="pk-btn pk-btn-outline w-full mt-2" id="btnManualStruk"><span class="mk">edit</span> Input manual saja</button>';
+      const b = hasil.querySelector('#btnManualStruk');
+      if (b) b.onclick = function () { PK.tutupModal(); PK.formTransaksi(null, function () { PK.refresh(); }); };
+    }
+  },
+
+  kompresGambar: function (file) {
+    return new Promise(function (resolve, reject) {
+      const reader = new FileReader();
+      reader.onload = function () {
+        const img = new Image();
+        img.onload = function () {
+          const maks = 1000;
+          const skala = Math.min(1, maks / Math.max(img.width, img.height));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(img.width * skala);
+          canvas.height = Math.round(img.height * skala);
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.72);
+          resolve({ dataUrl: dataUrl, base64: dataUrl.split(',')[1], mime: 'image/jpeg' });
+        };
+        img.onerror = function () { reject(new Error('Gambar tidak dapat dibaca.')); };
+        img.src = reader.result;
+      };
+      reader.onerror = function () { reject(new Error('Gagal membaca berkas.')); };
+      reader.readAsDataURL(file);
+    });
+  },
+
+  /* -------------------- CHAT AI -------------------- */
+  modalChat: function () {
+    const contoh = ['Belanja sayur 150rb di pasar', 'Bensin 200rb dan tol 50rb', 'Gaji masuk 9,5 juta', 'Bayar listrik 450rb kemarin'];
+    const wrap = PK.modal({
+      judul: 'Chat AI Pencatatan', ikon: 'forum', lebar: true,
+      isi:
+        '<label class="pk-label">Ceritakan transaksinya</label>' +
+        '<textarea id="chatTeks" class="pk-textarea" placeholder="mis. tadi pagi belanja sayur 150rb di pasar, lalu isi bensin 200rb"></textarea>' +
+        '<div class="flex flex-wrap gap-2 mt-3">' + contoh.map(function (c) {
+          return '<button class="pk-pill !text-[11.5px] !py-1.5" data-contoh="' + c + '">' + c + '</button>';
+        }).join('') + '</div>' +
+        '<div id="hasilKandidat" class="mt-4"></div>',
+      footer: '<button class="pk-btn pk-btn-outline" data-tutup>Tutup</button>' +
+        '<button class="pk-btn pk-btn-primary" data-kirim><span class="mk">send</span> Analisis</button>',
+      setelah: function (w) {
+        w.querySelectorAll('[data-contoh]').forEach(function (b) {
+          b.onclick = function () { w.querySelector('#chatTeks').value = b.dataset.contoh; };
+        });
+        w.querySelector('[data-kirim]').onclick = async function () {
+          const btn = this; btn.disabled = true;
+          const hasil = w.querySelector('#hasilKandidat');
+          hasil.innerHTML = '<div class="flex items-center gap-3 p-4 rounded-xl" style="background:var(--surface-2)">' +
+            '<span class="mk" style="color:var(--primary)">progress_activity</span><span class="text-[13px] font-semibold">Menganalisis cerita…</span></div>';
+          try {
+            const balas = await PK.api('apiAiChat', PK.token, w.querySelector('#chatTeks').value);
+            PK.views.transaksi.tampilkanKandidat(hasil, balas.kandidat, 'chat', balas.pesan + ' (sumber: ' + balas.sumber + ')');
+          } catch (err) {
+            hasil.innerHTML = '<div class="p-4 rounded-xl text-[12.5px]" style="background:color-mix(in srgb,var(--danger) 12%,transparent);color:var(--danger)">' + err.message + '</div>';
+          }
+          btn.disabled = false;
+        };
+      }
+    });
+  },
+
+  /* -------------------- KANDIDAT -------------------- */
+  tampilkanKandidat: function (wadah, kandidat, metode, pesan) {
+    if (!kandidat || !kandidat.length) {
+      wadah.innerHTML = '<div class="p-4 rounded-xl text-[12.5px]" style="background:var(--surface-2);color:var(--muted)">' + (pesan || 'Tidak ada transaksi terdeteksi.') + '</div>';
+      return;
+    }
+    wadah.innerHTML =
+      '<div class="flex items-center gap-2 mb-3"><span class="mk fill" style="color:var(--primary);font-size:18px">auto_awesome</span>' +
+        '<span class="text-[12.5px] font-semibold">' + (pesan || 'Perkiraan transaksi') + '</span></div>' +
+      '<div class="space-y-2.5">' + kandidat.map(function (k, i) {
+        return '<div class="pk-soft p-3.5" data-kandidat="' + i + '">' +
+          '<div class="flex items-center gap-2.5 mb-2.5">' +
+            '<span class="pk-pill !py-1 !px-2.5 !text-[11px] aktif">' + (k.Tipe === 'pemasukan' ? 'Masuk' : 'Keluar') + '</span>' +
+            '<span class="text-[12px] font-bold flex-1 truncate">' + k.Nama_Kategori + '</span>' +
+            '<span class="text-[13px] font-extrabold pk-num">' + PK.rpPenuh(k.Jumlah) + '</span>' +
+          '</div>' +
+          '<div class="grid grid-cols-2 gap-2">' +
+            '<input type="text" class="pk-input !py-1.5 !text-[12.5px] font-bold pk-num" data-jumlah="' + i + '" value="' + k.Jumlah + '">' +
+            '<input type="date" class="pk-input !py-1.5 !text-[12.5px]" data-tanggal="' + i + '" value="' + k.Tanggal + '">' +
+            '<div class="pk-select-wrap col-span-2"><select class="pk-select !py-1.5 !text-[12.5px]" data-kategori="' + i + '">' +
+              PK.opsiKategori(k.Tipe, k.ID_Kategori) + '</select></div>' +
+            '<input type="text" class="pk-input !py-1.5 !text-[12.5px] col-span-2" data-catatan="' + i + '" value="' + (k.Catatan || '').replace(/"/g, '&quot;') + '" placeholder="Catatan">' +
+          '</div>' +
+        '</div>';
+      }).join('') + '</div>' +
+      '<div class="flex gap-2 mt-4">' +
+        '<button class="pk-btn pk-btn-primary flex-1" data-simpan-semua><span class="mk">check_circle</span> Simpan Semua</button>' +
+      '</div>';
+
+    const w = wadah;
+
+    async function simpanData(dariIndex) {
+      const daftar = dariIndex === undefined ? kandidat.map(function (_, i) { return i; }) : [dariIndex];
+      let sukses = 0;
+      for (const i of daftar) {
+        const el = w.querySelector('[data-kandidat="' + i + '"]');
+        const jumlah = Number(el.querySelector('[data-jumlah="' + i + '"]').value) || 0;
+        if (jumlah <= 0) continue;
+        await PK.api('apiSimpan', PK.token, 'Transaksi', {
+          Tanggal: el.querySelector('[data-tanggal="' + i + '"]').value,
+          Tipe: kandidat[i].Tipe,
+          ID_Dompet: PK.dompet.length ? PK.dompet[0].ID_Dompet : '',
+          ID_Kategori: el.querySelector('[data-kategori="' + i + '"]').value,
+          Jumlah: jumlah,
+          Catatan: el.querySelector('[data-catatan="' + i + '"]').value,
+          Pemilik: kandidat[i].Pemilik || 'keluarga',
+          Metode: metode,
+          Lampiran: ''
+        });
+        sukses++;
+      }
+      return sukses;
+    }
+
+    w.querySelector('[data-simpan-semua]').onclick = async function () {
+      const btn = this; btn.disabled = true;
+      try {
+        const n = await simpanData();
+        PK.tutupModal();
+        PK.toast(n + ' transaksi tersimpan.');
+        await PK.muatData();
+        PK.views.transaksi.muat();
+        PK.muatUlangPengingat();
+      } catch (err) {
+        PK.toast(err.message, 'error');
+        btn.disabled = false;
+      }
+    };
+  }
+};
+</script>
