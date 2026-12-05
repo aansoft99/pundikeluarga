@@ -625,17 +625,30 @@ const PK = {
 };
 
 /* ------------------------------ UTIL ------------------------------ */
+// Mode 'gas' bila dibuka dari Web App Apps Script, 'vercel' bila lewat proxy serverless.
+PK.mode = (typeof google !== 'undefined' && google.script && google.script.run) ? 'gas' : 'vercel';
+
 PK.api = function (nama) {
   const args = Array.prototype.slice.call(arguments, 1);
-  return new Promise(function (resolve, reject) {
-    if (typeof google === 'undefined' || !google.script || !google.script.run) {
-      reject(new Error('Aplikasi ini harus dibuka melalui URL Web App Apps Script.'));
-      return;
-    }
-    google.script.run
-      .withSuccessHandler(resolve)
-      .withFailureHandler(function (err) { reject(new Error(err && err.message ? err.message : String(err))); })
-      [nama].apply(null, args);
+  if (PK.mode === 'gas') {
+    return new Promise(function (resolve, reject) {
+      google.script.run
+        .withSuccessHandler(resolve)
+        .withFailureHandler(function (err) { reject(new Error(err && err.message ? err.message : String(err))); })
+        [nama].apply(null, args);
+    });
+  }
+  return fetch('/api/proxy', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: nama, args: args })
+  }).then(function (res) {
+    return res.json().catch(function () { return {}; }).then(function (body) {
+      if (!res.ok || !body || body.success !== true) {
+        throw new Error((body && body.error) || 'Gagal menghubungi server. Periksa pengaturan backend.');
+      }
+      return body.data;
+    });
   });
 };
 
@@ -1389,7 +1402,7 @@ function bindGlobal() {
 
   // Setup database
   document.getElementById('btnSetupBaru').onclick = async function () {
-    if (!(await PK.konfirmasi({ pesan: 'Buat database baru dan isi contoh data keluarga? Tabel yang sudah ada akan dikosongkan.', labelOk: 'Buat Sekarang', tipe: 'danger' }))) return;
+    if (!(await PK.konfirmasi({ pesan: 'Siapkan tabel database PundiKeluarga? Tabel yang belum ada akan dibuat; data yang sudah ada tidak dihapus.', labelOk: 'Siapkan', tipe: 'primary' }))) return;
     const btn = this; btn.disabled = true;
     try {
       const h = await PK.api('apiSetupDatabase', PK.token || '');
@@ -1397,7 +1410,9 @@ function bindGlobal() {
       PK.toast('Database siap digunakan.');
       const hasil = document.getElementById('pkSetupHasil');
       hasil.classList.remove('hidden');
-      hasil.innerHTML = '<div class="pk-soft p-3 text-[11.5px]" style="color:var(--muted)">Database dibuat. Akun contoh: <b style="color:var(--text)">suami@pundi.id / suami123</b> dan <b style="color:var(--text)">istri@pundi.id / istri123</b></div>';
+      hasil.innerHTML = '<div class="pk-soft p-3 text-[11.5px]" style="color:var(--muted)">Database siap. ' +
+        (h.spreadsheetUrl ? 'Spreadsheet: <a href="' + h.spreadsheetUrl + '" target="_blank" rel="noopener" style="color:var(--primary);text-decoration:underline">buka</a>. ' : '') +
+        'Lanjutkan dengan membuat akun keluarga baru.</div>';
     } catch (err) {
       PK.toast(err.message, 'error');
     }
@@ -1436,11 +1451,6 @@ async function init() {
   bindGlobal();
   bindAuth();
   bindLock();
-
-  if (typeof google === 'undefined' || !google.script) {
-    tampilBoot(true, 'Buka aplikasi ini lewat URL Web App Apps Script, bukan file lokal.');
-    return;
-  }
 
   try {
     PK.info = await PK.api('apiBoot');
