@@ -652,6 +652,17 @@ PK.api = function (nama) {
   });
 };
 
+/* Cache markup view di sisi klien: membuka halaman yang sama tidak perlu permintaan ulang. */
+const _viewProm = {};
+PK.muatViewHtml = function (nama) {
+  if (_viewProm[nama]) return _viewProm[nama];
+  _viewProm[nama] = PK.api('getViewHtml', nama).catch(function (err) {
+    delete _viewProm[nama];
+    throw err;
+  });
+  return _viewProm[nama];
+};
+
 PK.ikon = function (nama) { return IKON_MAP[nama] || nama || 'category'; };
 PK.ikonHtml = function (nama, kelas) {
   return '<span class="mk ' + (kelas || '') + '">' + PK.ikon(nama) + '</span>';
@@ -898,18 +909,20 @@ async function buka(nama, params) {
   root.classList.remove('pk-anim');
   void root.offsetWidth;
 
+  let hasil = null;
   try {
-    const html = await PK.api('getViewHtml', nama);
+    const html = await PK.muatViewHtml(nama);
     root.innerHTML = html;
     jalankanSkrip(root);
     const v = PK.views[nama];
-    if (v && typeof v.init === 'function') await v.init(root, PK.params);
+    if (v && typeof v.init === 'function') hasil = await v.init(root, PK.params);
   } catch (err) {
     root.innerHTML = '<div class="pk-card p-6 text-center"><div class="text-sm font-bold" style="color:var(--danger)">Gagal memuat halaman</div><div class="text-xs mt-1" style="color:var(--muted)">' + err.message + '</div></div>';
   }
   root.classList.add('pk-anim');
   window.scrollTo({ top: 0, behavior: 'smooth' });
   tandaiNav();
+  return hasil;
 }
 PK.buka = buka;
 
@@ -953,9 +966,9 @@ PK.refresh = async function () {
   await buka(PK.view, PK.params);
 };
 
-PK.muatUlangPengingat = async function () {
+PK.muatUlangPengingat = async function (dataDash) {
   try {
-    const d = await PK.api('apiDashboard', PK.token);
+    const d = dataDash || await PK.api('apiDashboard', PK.token);
     const perlu = (d.tagihan || []).filter(function (t) { return t.Sisa_Hari !== null && t.Sisa_Hari <= (Number(t.Pengingat_Hari) || 3); });
     const titik = document.getElementById('notifTitik');
     titik.textContent = perlu.length;
@@ -1176,8 +1189,8 @@ async function masukApp() {
   document.getElementById('pkLock').classList.add('pk-hide');
   document.getElementById('pkApp').classList.remove('pk-hide');
   bangunNav();
-  await buka('dashboard');
-  PK.muatUlangPengingat();
+  const dash = await buka('dashboard');
+  PK.muatUlangPengingat(dash);
 }
 
 function bindAuth() {
@@ -1457,9 +1470,8 @@ async function init() {
     if (!PK.info.databaseSiap) { tampilBoot(false); tampilSetup(); return; }
 
     if (PK.token) {
+      PK.muatViewHtml('dashboard'); // prefetch view paralel dengan pemuatan data
       try {
-        const p = await PK.api('apiProfil', PK.token);
-        PK.user = p.user; PK.keluarga = p.keluarga; PK.pasangan = p.pasangan;
         await PK.muatData();
         if (PK.lock.aktif && PK.lock.pin) tampilLock(); else await masukApp();
       } catch (err) {
