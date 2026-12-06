@@ -16,6 +16,7 @@ const ALLOWED_APIS = new Set([
   'apiSimpan',
   'apiHapus',
   'apiDashboard',
+  'apiDanaDarurat',
   'apiLaporan',
   'apiExportExcel',
   'apiSimulasiCicilan',
